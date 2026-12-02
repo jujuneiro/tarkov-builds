@@ -1,8 +1,7 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { loadWeapons, loadMods, loadPresets } from './api';
 import { calcBuild } from './calc';
 import './App.css';
-import ReserveMap from './ReserveMap';
 
 function ItemImage({ item, variant = 'icon', className = '' }) {
   const sources = variant === 'large'
@@ -541,7 +540,7 @@ export default function App() {
         </div>
         <footer className="app-footer"><span>TACTICAL LAB <b>•</b> НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ESCAPE FROM TARKOV</span><span>ДАННЫЕ: TARKOV.DEV</span></footer>
           </>
-        ) : <ReserveMap />}
+        ) : null}
       </main>
     </div>
   );

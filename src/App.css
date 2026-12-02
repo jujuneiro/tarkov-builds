@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+﻿@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
 :root { --panel: #151a1d; --panel-2: #1b2225; --line: #303a3d; --muted: #829094; --text: #e7e9e5; --accent: #c5a66b; --accent-bright: #dfc28a; }
 * { box-sizing: border-box; }
@@ -246,7 +246,86 @@ button { color: inherit; }
 .generator-overline { color: #b69a67; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
 .generator-intro strong { color: #edf0e9; font: 600 23px 'Barlow Condensed', sans-serif; }
 .generator-intro small { color: #879497; font-size: 11px; line-height: 1.45; }
-.generator-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.generator-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.generator-meta-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #554b37;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #211f19, #171a19);
+}
+
+.generator-meta-group .generator-button {
+  width: 100%;
+}
+
+.generator-mode-area {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 2px;
+  border-top: 1px solid #38372f;
+}
+
+.generator-mode-caption {
+  color: #b7a77e;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.generator-mode-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid #303943;
+  border-radius: 9px;
+  background: #11161c;
+}
+
+.generator-mode-option {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #8995a2;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.generator-mode-option:hover {
+  color: #e8edf2;
+  background: #202832;
+}
+
+.generator-mode-option.active {
+  color: #f0f4f7;
+  background: #303d49;
+  border-color: #526477;
+}
+
+.generator-actions > .generator-sbeu {
+  width: 100%;
+  min-height: 100%;
+  align-self: stretch;
+}
 .generator-button { min-height: 66px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid #5b523e; background: #22241f; color: #e8e9e2; text-align: left; cursor: pointer; transition: .15s ease; }
 .generator-button:hover:not(:disabled) { transform: translateY(-1px); border-color: #c5a66b; background: #2b2b23; }
 .generator-button:disabled { opacity: .38; cursor: not-allowed; }
@@ -263,6 +342,145 @@ button { color: inherit; }
   .generator-bar { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
-  .generator-actions { grid-template-columns: 1fr; }
+  .generator-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.generator-meta-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #554b37;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #211f19, #171a19);
+}
+
+.generator-meta-group .generator-button {
+  width: 100%;
+}
+
+.generator-mode-area {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 2px;
+  border-top: 1px solid #38372f;
+}
+
+.generator-mode-caption {
+  color: #b7a77e;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.generator-mode-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid #303943;
+  border-radius: 9px;
+  background: #11161c;
+}
+
+.generator-mode-option {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #8995a2;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.generator-mode-option:hover {
+  color: #e8edf2;
+  background: #202832;
+}
+
+.generator-mode-option.active {
+  color: #f0f4f7;
+  background: #303d49;
+  border-color: #526477;
+}
+
+.generator-actions > .generator-sbeu {
+  width: 100%;
+  min-height: 100%;
+  align-self: stretch;
+}
   .generator-bar { padding: 13px; }
 }
+
+/* Main navigation */
+.main-navigation { display: flex; align-items: center; gap: 5px; margin-left: auto; margin-right: 28px; }
+.main-navigation button { padding: 10px 14px; border: 1px solid transparent; background: transparent; color: #89979a; font-size: 10px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
+.main-navigation button:hover { color: #e4d0a6; }
+.main-navigation button.active { border-color: #574b35; background: #211f19; color: #e4d0a6; }
+@media(max-width:760px) { .main-navigation { margin: 0 8px 0 auto; gap: 0; } .main-navigation button { padding: 8px; font-size: 8px; } }
+
+/* Переключатель режимов мета-генератора */
+.generator-mode-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  min-height: 46px;
+  border: 1px solid #303943;
+  border-radius: 10px;
+  background: #11161c;
+}
+
+.generator-mode-option {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #8995a2;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.generator-mode-option:hover {
+  color: #e8edf2;
+  background: #202832;
+}
+
+.generator-mode-option.active {
+  color: #f0f4f7;
+  background: #303d49;
+  border-color: #465666;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.025);
+}
+
+@media (max-width: 700px) {
+  .generator-mode-switch {
+    width: 100%;
+  }
+
+  .generator-mode-option {
+    flex: 1;
+    padding: 0 7px;
+  }
+}
+
+
+

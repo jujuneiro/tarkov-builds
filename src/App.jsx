@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { loadWeapons, loadMods, loadPresets } from './api';
 import { calcBuild } from './calc';
 import './App.css';
+import ReserveMap from './ReserveMap';
 
 function ItemImage({ item, variant = 'icon', className = '' }) {
   const sources = variant === 'large'
@@ -95,43 +96,86 @@ function hasConflict(mod, others) {
   ));
 }
 
-function generateBuild(weapon, modsById, mode) {
+function generateBuild(weapon, modsById, mode, priority = 'recoil') {
   const generated = {};
   const chosen = [];
 
+  const getModText = (mod) =>
+    `${mod.name || ''} ${mod.shortName || ''} ${mod.id || ''}`.toLowerCase();
+
+  const isBipod = (mod) =>
+    /bipod|bipod|сошк|сошка|сошки/.test(getModText(mod));
+
+  const isFlashlight = (mod) =>
+    /flashlight|weaponlight|tactical light|фонар|факел/.test(getModText(mod));
+
   const scoreMeta = (mod) => {
     const props = mod.properties || {};
-    // Чем выше эргономика и сильнее отрицательный recoilModifier, тем лучше.
-    return (props.ergonomics || 0) * 2 - (props.recoilModifier || 0) * 200;
+    const recoil = props.recoilModifier || 0;
+    const ergo = props.ergonomics || 0;
+
+    if (priority === 'recoil') {
+      return -recoil * 10000 + ergo;
+    }
+
+    if (priority === 'ergo') {
+      return ergo * 1000 - recoil;
+    }
+
+    return ergo * 2 - recoil * 800;
   };
 
   const walk = (owner, path = '', depth = 0) => {
     if (depth > 8) return;
+
     for (const slot of owner.properties?.slots || []) {
       const key = `${path}/${slot.nameId || slot.id}`;
+
       let candidates = (slot.filters?.allowedItems || [])
         .map((item) => modsById.get(item.id))
         .filter(Boolean)
         .filter((mod) => !hasConflict(mod, chosen));
 
+      if (mode === 'meta') {
+        // Не устанавливаем сошки автоматически.
+        candidates = candidates.filter((mod) => !isBipod(mod));
+
+        // На всю сборку допускается только один фонарь.
+        const flashlightAlreadyInstalled = chosen.some(isFlashlight);
+
+        if (flashlightAlreadyInstalled) {
+          candidates = candidates.filter((mod) => !isFlashlight(mod));
+        }
+      }
+
       if (!candidates.length) continue;
 
       let selectedMod = null;
+
       if (mode === 'meta') {
         candidates.sort((a, b) => scoreMeta(b) - scoreMeta(a));
-        selectedMod = candidates[0];
+
+        const bestCandidate = candidates[0];
+
+        // Не заполняем слот модулем, который не приносит пользы.
+        if (scoreMeta(bestCandidate) > 0) {
+          selectedMod = bestCandidate;
+        }
       } else {
         const slotKey = (slot.nameId || slot.name || '').toLowerCase();
-        // В СБЕУ можно оставить пустым даже важный слот — в этом весь смысл.
-        const skipChance = slotKey.includes('stock') || slotKey.includes('при') ? 0.72 : 0.28;
+        const skipChance =
+          slotKey.includes('stock') || slotKey.includes('при') ? 0.72 : 0.28;
+
         if (Math.random() >= skipChance) {
           selectedMod = candidates[Math.floor(Math.random() * candidates.length)];
         }
       }
 
       if (!selectedMod) continue;
+
       generated[key] = selectedMod.id;
       chosen.push(selectedMod);
+
       walk(selectedMod, key, depth + 1);
     }
   };
@@ -237,6 +281,7 @@ function SlotList({ owner, path, ctx }) {
 }
 
 export default function App() {
+  const [activePage, setActivePage] = useState('builder');
   const [weapons, setWeapons] = useState([]);
   const [mods, setMods] = useState([]);
   const [presets, setPresets] = useState([]);
@@ -247,6 +292,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [generatorNotice, setGeneratorNotice] = useState('');
+  const [metaMode, setMetaMode] = useState('recoil');
   const [openSlot, setOpenSlot] = useState('');
 
   useEffect(() => {
@@ -304,10 +350,18 @@ export default function App() {
 
   const runMetaGenerator = () => {
     if (!weapon) return;
-    const next = generateBuild(weapon, modsById, 'meta');
+
+    const next = generateBuild(weapon, modsById, 'meta', metaMode);
     setInstalled(next);
     setOpenSlot('');
-    setGeneratorNotice(`Мета-сборка готова: ${Object.keys(next).length} модулей подобрано под эргономику и отдачу.`);
+
+    const labels = {
+      recoil: 'минимальную отдачу',
+      balance: 'баланс характеристик',
+      ergo: 'максимальную эргономику',
+    };
+
+    setGeneratorNotice(`Мета-сборка готова: ${Object.keys(next).length} модулей. Приоритет: ${labels[metaMode]}.`);
   };
 
   const runSbeuGenerator = () => {
@@ -359,10 +413,16 @@ export default function App() {
           <div className="brand-mark">TL<span>•</span></div>
           <div><div className="brand-name">TACTICAL <b>LAB</b></div><div className="brand-caption">ESCAPE FROM TARKOV · BUILD WORKBENCH</div></div>
         </div>
-        <div className="topbar-right"><span className="online-dot" /> <span>БАЗА ДАННЫХ АКТИВНА</span><span className="topbar-divider" /><span className="version-label">BUILD TOOL / 01</span></div>
+        <nav className="main-navigation">
+          <button className={activePage === 'builder' ? 'active' : ''} onClick={() => setActivePage('builder')}>КОНСТРУКТОР</button>
+
+        </nav>
+        <div className="topbar-right"><span className="online-dot" /> <span>БАЗА ДАННЫХ АКТИВНА</span><span className="topbar-divider" /><span className="version-label">TACTICAL LAB</span></div>
       </header>
 
       <main className="workspace">
+        {activePage === 'builder' ? (
+          <>
         <section className="page-heading">
           <div><div className="eyebrow">ОРУЖЕЙНАЯ МАСТЕРСКАЯ <span> / </span> КОНФИГУРАТОР</div><h1>Конструктор <em>сборок</em></h1><p>Подбери оружие, установи обвес и контролируй характеристики в реальном времени.</p></div>
           <div className="database-counts"><div><strong>{weapons.length}</strong><span>ЕДИНИЦ ОРУЖИЯ</span></div><div><strong>{mods.length}</strong><span>МОДУЛЕЙ В БАЗЕ</span></div></div>
@@ -371,9 +431,57 @@ export default function App() {
         <section className="generator-bar" aria-label="Генераторы сборок">
           <div className="generator-intro"><span className="generator-overline">АВТОМАТИЧЕСКАЯ СБОРКА</span><strong>Генераторы</strong><small>Подбери идеальную конфигурацию или доверься хаосу.</small></div>
           <div className="generator-actions">
-            <button type="button" className="generator-button generator-meta" onClick={runMetaGenerator} disabled={!weapon} title={!weapon ? 'Сначала выбери оружие' : 'Подобрать модули с приоритетом эргономики и отдачи'}><span className="generator-icon">⌁</span><span><b>МЕТА-ГЕНЕРАТОР</b><small>Высокая эргономика · низкая отдача</small></span><i>↗</i></button>
-            <button type="button" className="generator-button generator-sbeu" onClick={runSbeuGenerator}><span className="generator-icon">⚄</span><span><b>СБЕУ-ГЕНЕРАТОР</b><small>Случайное оружие и рандомный обвес</small></span><i>↗</i></button>
-          </div>
+  <div className="generator-meta-group">
+    <button
+      type="button"
+      className="generator-button generator-meta"
+      onClick={runMetaGenerator}
+      disabled={!weapon}
+      title={!weapon ? 'Сначала выбери оружие' : 'Создать мета-сборку'}
+    >
+      <span className="generator-icon">⌁</span>
+      <span>
+        <b>МЕТА-ГЕНЕРАТОР</b>
+        <small>Подбор оптимального обвеса</small>
+      </span>
+      <i>↗</i>
+    </button>
+
+    <div className="generator-mode-area">
+      <span className="generator-mode-caption">ПРИОРИТЕТ МЕТА-СБОРКИ</span>
+      <div className="generator-mode-switch" role="group" aria-label="Приоритет мета-сборки">
+        {[
+          { value: 'recoil', label: 'Отдача' },
+          { value: 'balance', label: 'Баланс' },
+          { value: 'ergo', label: 'Эргономика' },
+        ].map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={`generator-mode-option ${metaMode === option.value ? 'active' : ''}`}
+            onClick={() => setMetaMode(option.value)}
+            aria-pressed={metaMode === option.value}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+
+  <button
+    type="button"
+    className="generator-button generator-sbeu"
+    onClick={runSbeuGenerator}
+  >
+    <span className="generator-icon">⚄</span>
+    <span>
+      <b>СБЕУ-ГЕНЕРАТОР</b>
+      <small>Случайное оружие и рандомный обвес</small>
+    </span>
+    <i>↗</i>
+  </button>
+</div>
           {generatorNotice && <div className="generator-notice">{generatorNotice}</div>}
         </section>
 
@@ -432,7 +540,15 @@ export default function App() {
           </aside>
         </div>
         <footer className="app-footer"><span>TACTICAL LAB <b>•</b> НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ESCAPE FROM TARKOV</span><span>ДАННЫЕ: TARKOV.DEV</span></footer>
+          </>
+        ) : <ReserveMap />}
       </main>
     </div>
   );
 }
+
+
+
+
+
+

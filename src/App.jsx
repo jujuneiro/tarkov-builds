@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { loadWeapons, loadMods, loadPresets } from './api';
 import { calcBuild } from './calc';
 import './App.css';
@@ -108,6 +108,10 @@ function generateBuild(weapon, modsById, mode, priority = 'recoil') {
   const isFlashlight = (mod) =>
     /flashlight|weaponlight|tactical light|фонар|факел/.test(getModText(mod));
 
+  const isOpticSlot = (slot) => {
+    const name = `${slot.nameId || ''} ${slot.name || ''}`.toLowerCase();
+    return /scope|sight|optic|прицел|целик|мушка/.test(name);
+  };
   const scoreMeta = (mod) => {
     const props = mod.properties || {};
     const recoil = props.recoilModifier || 0;
@@ -124,10 +128,68 @@ function generateBuild(weapon, modsById, mode, priority = 'recoil') {
     return ergo * 2 - recoil * 800;
   };
 
+  const getMetaPotential = (mod, others = [], depth = 0) => {
+    const ownScore = scoreMeta(mod);
+    if (depth >= 4) return ownScore;
+
+    const potentialChosen = [...others, mod];
+    let totalScore = ownScore;
+
+    for (const nestedSlot of mod.properties?.slots || []) {
+      if (priority === 'recoil' && isOpticSlot(nestedSlot)) continue;
+      let bestNestedMod = null;
+      let bestNestedScore = 0;
+
+      const flashlightAlreadyInstalled = potentialChosen.some(isFlashlight);
+
+      for (const allowed of nestedSlot.filters?.allowedItems || []) {
+        const candidate = modsById.get(allowed.id);
+
+        if (!candidate || isBipod(candidate)) continue;
+        if (flashlightAlreadyInstalled && isFlashlight(candidate)) continue;
+        if (hasConflict(candidate, potentialChosen)) continue;
+
+        const candidateScore = getMetaPotential(
+          candidate,
+          potentialChosen,
+          depth + 1
+        );
+
+        if (candidateScore > bestNestedScore) {
+          bestNestedScore = candidateScore;
+          bestNestedMod = candidate;
+        }
+      }
+
+      if (bestNestedMod) {
+        totalScore += bestNestedScore;
+        potentialChosen.push(bestNestedMod);
+      }
+    }
+
+    return totalScore;
+  };
   const walk = (owner, path = '', depth = 0) => {
     if (depth > 8) return;
 
-    for (const slot of owner.properties?.slots || []) {
+    const slots = [...(owner.properties?.slots || [])];
+    if (mode === 'meta' && priority === 'recoil') {
+      const filteredSlots = slots.filter((slot) => !isOpticSlot(slot));
+      slots.splice(0, slots.length, ...filteredSlots);
+    }
+
+    if (mode === 'meta' && priority === 'recoil') {
+      const slotPriority = (slot) => {
+        const name = (slot.nameId || slot.name || '').toLowerCase();
+        if (name.includes('handguard') || name.includes('foregrip')) return 0;
+        if (name.includes('launcher')) return 100;
+        return 10;
+      };
+
+      slots.sort((a, b) => slotPriority(a) - slotPriority(b));
+    }
+
+    for (const slot of slots) {
       const key = `${path}/${slot.nameId || slot.id}`;
 
       let candidates = (slot.filters?.allowedItems || [])
@@ -152,13 +214,15 @@ function generateBuild(weapon, modsById, mode, priority = 'recoil') {
       let selectedMod = null;
 
       if (mode === 'meta') {
-        candidates.sort((a, b) => scoreMeta(b) - scoreMeta(a));
+        const scoredCandidates = candidates
+          .map((mod) => ({ mod, score: getMetaPotential(mod, chosen) }))
+          .sort((a, b) => b.score - a.score);
 
-        const bestCandidate = candidates[0];
+        const bestCandidate = scoredCandidates[0];
 
-        // Не заполняем слот модулем, который не приносит пользы.
-        if (scoreMeta(bestCandidate) > 0) {
-          selectedMod = bestCandidate;
+        // Учитываем пользу модулей, которые открываются через крепление.
+        if (bestCandidate && bestCandidate.score > 0) {
+          selectedMod = bestCandidate.mod;
         }
       } else {
         const slotKey = (slot.nameId || slot.name || '').toLowerCase();

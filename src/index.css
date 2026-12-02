@@ -1,0 +1,16 @@
+:root {
+  font-family: Inter, Arial, sans-serif;
+  color: #e7e9e5;
+  background: #0c1113;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html { min-width: 320px; min-height: 100%; background: #0c1113; }
+body { min-width: 320px; min-height: 100vh; margin: 0; }
+button, input, select { font: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #c5a66b; outline-offset: 2px; }
+#root { min-height: 100vh; }
+::selection { color: #101513; background: #c5a66b; }

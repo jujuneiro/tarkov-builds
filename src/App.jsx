@@ -506,7 +506,7 @@ export default function App() {
             <div className="panel-heading"><div><span className="section-index">02</span><h2>Конфигурация</h2></div><span className="panel-kicker">MODIFICATION</span></div>
             {weapon ? (
               <>
-                <div className="weapon-identity"><ItemImage item={weaponPreset || weapon} variant="large" className="weapon-hero-image" /><div className="weapon-identity-copy"><span>ВЫБРАННАЯ ПЛАТФОРМА</span><h3>{weapon.name}</h3><p>{weapon.shortName || 'Оружейная платформа'} <i>•</i> {caliber}</p></div><span className="selected-tag">ВЫБРАНО</span></div>
+                <div className="weapon-identity"><ItemImage item={weapon} variant="large" className="weapon-hero-image" /><div className="weapon-identity-copy"><span>ВЫБРАННАЯ ПЛАТФОРМА</span><h3>{weapon.name}</h3><p>{weapon.shortName || 'Оружейная платформа'} <i>•</i> {caliber}</p></div><span className="selected-tag">ВЫБРАНО</span></div>
                 <div className="slots-toolbar"><span>УСТАНОВКА МОДУЛЕЙ</span><span>{installedMods.length} УСТАНОВЛЕНО</span></div>
                 <div className="slots-scroll"><SlotList owner={weapon} path="" ctx={ctx} /></div>
                 <div className="build-actions"><span className="build-hint">Изменения характеристик применяются автоматически.</span><button className="button button-ghost" onClick={resetBuild} disabled={!installedMods.length}>↺ Сбросить сборку</button></div>

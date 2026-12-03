@@ -389,11 +389,13 @@ export default function App() {
     return weapons.filter((weapon) => `${weapon.name} ${weapon.shortName || ''}`.toLocaleLowerCase('ru').includes(query));
   }, [weapons, search]);
   const weapon = selected ? weapons.find((item) => item.id === selected) : null;
-  const presetsByWeapon = useMemo(
-    () => new Map(presets.map((preset) => [preset.baseItem, preset])),
+  const presetsById = useMemo(
+    () => new Map(presets.map((preset) => [preset.id, preset])),
     [presets],
   );
-  const weaponPreset = weapon ? presetsByWeapon.get(weapon.id) : null;
+  const weaponPreset = weapon?.properties?.defaultPreset
+    ? presetsById.get(weapon.properties.defaultPreset)
+    : null;
   const stats = weapon ? calcBuild(weapon, installedMods) : null;
 
   const setMod = (key, id) => setInstalled((previous) => {
@@ -559,7 +561,7 @@ export default function App() {
             <div className="weapon-list">
               {visibleWeapons.map((item, index) => (
                 <button key={item.id} className={`weapon-row ${selected === item.id ? 'active' : ''}`} onClick={() => chooseWeapon(item.id)}>
-                  <ItemImage item={item} />
+                  <ItemImage item={presetsById.get(item.properties?.defaultPreset) || item} />
                   <span className="weapon-row-copy"><strong>{item.name}</strong><small>{item.shortName || 'Оружие'}</small></span>
                   <span className="weapon-arrow">›</span>
                 </button>
@@ -573,7 +575,7 @@ export default function App() {
             <div className="panel-heading"><div><span className="section-index">02</span><h2>Конфигурация</h2></div><span className="panel-kicker">MODIFICATION</span></div>
             {weapon ? (
               <>
-                <div className="weapon-identity"><ItemImage item={weapon} variant="large" className="weapon-hero-image" /><div className="weapon-identity-copy"><span>ВЫБРАННАЯ ПЛАТФОРМА</span><h3>{weapon.name}</h3><p>{weapon.shortName || 'Оружейная платформа'} <i>•</i> {caliber}</p></div><span className="selected-tag">ВЫБРАНО</span></div>
+                <div className="weapon-identity"><ItemImage item={weaponPreset || weapon} variant="large" className="weapon-hero-image" /><div className="weapon-identity-copy"><span>ВЫБРАННАЯ ПЛАТФОРМА</span><h3>{weapon.name}</h3><p>{weapon.shortName || 'Оружейная платформа'} <i>•</i> {caliber}</p></div><span className="selected-tag">ВЫБРАНО</span></div>
                 <div className="slots-toolbar"><span>УСТАНОВКА МОДУЛЕЙ</span><span>{installedMods.length} УСТАНОВЛЕНО</span></div>
                 <div className="slots-scroll"><SlotList owner={weapon} path="" ctx={ctx} /></div>
                 <div className="build-actions"><span className="build-hint">Изменения характеристик применяются автоматически.</span><button className="button button-ghost" onClick={resetBuild} disabled={!installedMods.length}>↺ Сбросить сборку</button></div>

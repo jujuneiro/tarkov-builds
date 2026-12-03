@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { isSupabaseConfigured, supabase } from './supabase';
+import QuestEditor from './QuestEditor';
+import QuestImport from './QuestImport';
 import './Quests.css';
 
 const DATA = `${import.meta.env.BASE_URL}data/`;
@@ -87,6 +90,46 @@ export default function Quests() {
   const [progress, setProgress] = useState(() => readProgress('pvp'));
   const [hints, setHints] = useState({});
   const [guides, setGuides] = useState({});
+  const [databaseGuides, setDatabaseGuides] = useState({});
+  const [sessionUser, setSessionUser] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const [syncWarning, setSyncWarning] = useState('');
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return undefined;
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => { if (alive) setSessionUser(data.session?.user ?? null); });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSessionUser(session?.user ?? null);
+    });
+    return () => { alive = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+    const channel = supabase.channel('tactical-lab-quests-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quests' }, () => {
+        setReloadVersion((value) => value + 1);
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    async function checkAdmin() {
+      if (!sessionUser?.id || !supabase) { setIsAdmin(false); return; }
+      const { data, error: roleError } = await supabase.from('user_roles').select('role')
+        .eq('user_id', sessionUser.id).eq('role', 'admin').maybeSingle();
+      if (alive) setIsAdmin(!roleError && Boolean(data));
+    }
+    checkAdmin();
+    return () => { alive = false; };
+  }, [sessionUser?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -115,22 +158,43 @@ export default function Quests() {
     let alive = true;
     setLoading(true);
     setError('');
-    fetch(`${DATA}quests-${mode}.json`)
-      .then((r) => {
-        if (!r.ok) throw new Error('Файлы заданий не найдены. Выполни node scripts/update-quests.mjs');
-        return r.json();
-      })
-      .then((d) => {
+    setSyncWarning('');
+    setDatabaseGuides({});
+    async function loadQuestData() {
+      try {
+        const response = await fetch(`${DATA}quests-${mode}.json`);
+        if (!response.ok) throw new Error('Файлы заданий не найдены. Выполни node scripts/update-quests.mjs');
+        const baseData = await response.json();
+        const taskMap = new Map((baseData.tasks ?? []).map((task) => [task.id, task]));
+        const guideMap = {};
+        if (supabase) {
+          const { data: rows, error: databaseError } = await supabase.from('quests')
+            .select('id, quest_data, guide_data, is_deleted').eq('mode', mode);
+          if (databaseError) {
+            setSyncWarning('Облачная база квестов пока не подключена. Выполни SQL-скрипт этапа 2 в Supabase.');
+          } else {
+            (rows ?? []).forEach((row) => {
+              if (row.is_deleted) taskMap.delete(row.id);
+              else {
+                if (row.quest_data) taskMap.set(row.id, row.quest_data);
+                if (row.guide_data) guideMap[row.id] = row.guide_data;
+              }
+            });
+          }
+        }
         if (!alive) return;
-        setTasks(d.tasks ?? []);
-        setSelectedId(d.tasks?.[0]?.id ?? '');
+        const nextTasks = [...taskMap.values()];
+        setTasks(nextTasks);
+        setDatabaseGuides(guideMap);
+        setSelectedId((current) => nextTasks.some((task) => task.id === current) ? current : (nextTasks[0]?.id ?? ''));
         setLoading(false);
-      })
-      .catch((e) => {
-        if (alive) { setError(e.message); setLoading(false); }
-      });
+      } catch (loadError) {
+        if (alive) { setError(loadError.message); setLoading(false); }
+      }
+    }
+    loadQuestData();
     return () => { alive = false; };
-  }, [mode]);
+  }, [mode, reloadVersion]);
 
   const completed = progress.completed;
   const checks = progress.checks;
@@ -155,6 +219,8 @@ export default function Quests() {
   }), [tasks, completedSet, checks, query, trader, map, status]);
 
   const selected = tasks.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
+  const mergedGuides = useMemo(() => ({ ...guides, quests: { ...(guides.quests ?? {}), ...databaseGuides } }), [guides, databaseGuides]);
+  const selectedGuide = selected ? (mergedGuides.quests?.[selected.id] ?? {}) : {};
   const percent = tasks.length ? Math.round((completed.length / tasks.length) * 100) : 0;
 
   function update(change) {
@@ -212,9 +278,12 @@ export default function Quests() {
           <h1>ЗАДАНИЯ</h1>
           <p>Отслеживай прохождение Escape from Tarkov</p>
         </div>
-        <div className="quests-mode-switch">
+        <div className="quests-heading-actions">
+          {isAdmin && <><button className="quest-admin-add" onClick={() => { setEditingTask(null); setEditorOpen(true); }}>＋ ДОБАВИТЬ КВЕСТ</button><button className="quest-admin-add quest-admin-import" onClick={() => setImportOpen(true)}>⇧ ИМПОРТ ФАЙЛА</button></>}
+          <div className="quests-mode-switch">
           <button className={mode === 'pvp' ? 'active' : ''} onClick={() => setMode('pvp')}>PVP</button>
           <button className={mode === 'pve' ? 'active' : ''} onClick={() => setMode('pve')}>PVE</button>
+          </div>
         </div>
       </div>
 
@@ -229,6 +298,7 @@ export default function Quests() {
 
       {loading && <div className="quests-message">Загружаю задания...</div>}
       {error && <div className="quests-message quests-error">{error}</div>}
+      {syncWarning && <div className="quests-message quests-sync-warning">{syncWarning}</div>}
 
       {!loading && !error && (
         <div className="quests-layout">
@@ -291,16 +361,19 @@ export default function Quests() {
                       <span>{selected.experience.toLocaleString('ru-RU')} EXP</span>
                     </div>
                   </div>
+                  <div className="quest-detail-actions">
+                  {isAdmin && <button className="quest-edit-button" onClick={() => { setEditingTask(selected); setEditorOpen(true); }}>РЕДАКТИРОВАТЬ</button>}
                   <button
                     className={`quest-complete-button ${selectedDone ? 'is-done' : ''} ${readyToFinish ? 'is-ready' : ''}`}
                     onClick={() => toggleQuest(selected.id)}
                   >
                     {selectedDone ? '✓ ВЫПОЛНЕНО' : readyToFinish ? 'ВСЕ ЦЕЛИ ГОТОВЫ · ЗАВЕРШИТЬ' : 'ОТМЕТИТЬ ВЫПОЛНЕННЫМ'}
                   </button>
+                  </div>
                 </div>
 
                 {(() => {
-                  const guide = guides.quests?.[selected.id] ?? {};
+                  const guide = mergedGuides.quests?.[selected.id] ?? {};
                   const legacyHint = questHint(selected, hints)?.text;
                   const hasGuide = guide.summary || guide.requirements?.length || guide.dependencies?.previous?.length || guide.dependencies?.next?.length || guide.preparation?.length || guide.keys?.length || guide.walkthrough?.length || guide.locations?.length || guide.tips?.length || guide.notes?.length || legacyHint;
                   if (!hasGuide) return null;
@@ -403,6 +476,22 @@ export default function Quests() {
           </article>
         </div>
       )}
+      {importOpen && isAdmin && <QuestImport mode={mode} userId={sessionUser?.id} onClose={() => setImportOpen(false)} onImported={() => { setImportOpen(false); setReloadVersion((value) => value + 1); }} />}
+      {editorOpen && isAdmin && <QuestEditor
+        mode={mode}
+        task={editingTask}
+        guide={editingTask ? selectedGuide : {}}
+        userId={sessionUser?.id}
+        onClose={() => setEditorOpen(false)}
+        onSaved={(savedTask, savedGuide) => {
+          setDatabaseGuides((current) => ({ ...current, [savedTask.id]: savedGuide }));
+          setSelectedId(savedTask.id); setEditorOpen(false); setReloadVersion((value) => value + 1);
+        }}
+        onDeleted={(deletedId) => {
+          setEditorOpen(false); setSelectedId((current) => current === deletedId ? '' : current);
+          setReloadVersion((value) => value + 1);
+        }}
+      />}
     </section>
   );
 }

@@ -1,0 +1,44 @@
+{
+  "tasks": [
+    {
+      "id": "my-custom-quest-001",
+      "name": "Название квеста",
+      "trader": "Механик",
+      "map": "Таможня",
+      "level": 10,
+      "experience": 4500,
+      "kappa": false,
+      "lightkeeper": false,
+      "wikiLink": "https://example.com",
+      "requirements": ["Выполнить предыдущее задание"],
+      "objectives": [
+        {
+          "id": "objective-1",
+          "description": "Найти предмет и успешно эвакуироваться",
+          "type": "findItem",
+          "optional": false,
+          "maps": ["Таможня"],
+          "items": [{ "name": "Название предмета", "count": 1, "foundInRaid": true }]
+        }
+      ],
+      "startRewards": { "items": [], "traderStanding": [] },
+      "finishRewards": { "items": [{ "name": "Рубли", "count": 50000 }], "traderStanding": [{ "trader": "Механик", "standing": 0.1 }] }
+    }
+  ],
+  "guides": {
+    "quests": {
+      "my-custom-quest-001": {
+        "summary": "Краткое описание задания.",
+        "requirements": ["Важное условие"],
+        "preparation": ["Что взять с собой"],
+        "dependencies": { "previous": [], "next": [] },
+        "tips": ["Полезная подсказка"],
+        "notes": ["Важный нюанс"],
+        "keys": [{ "title": "Название ключа", "map": "Таможня", "text": "Что открывает", "key": "Название ключа", "where": "Где найти" }],
+        "walkthrough": [{ "title": "Первый шаг", "map": "Таможня", "text": "Что нужно сделать" }],
+        "locations": [{ "title": "Нужный предмет", "map": "Таможня", "text": "Где искать", "key": "", "where": "" }],
+        "sources": [{ "title": "Wiki", "url": "https://example.com" }]
+      }
+    }
+  }
+}

@@ -51,3 +51,6 @@
 .quest-guide-sources a{color:#c5a66b;text-decoration:none}
 .quest-guide-sources a:hover{text-decoration:underline}
 @media(max-width:600px){.quest-guide-cards{grid-template-columns:1fr}}
+
+.quests-heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.quest-admin-add,.quest-edit-button{background:#242a27;border:1px solid #806b48;color:#dfc28a;border-radius:4px;padding:10px 13px;font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.5px;cursor:pointer}.quest-admin-add:hover,.quest-edit-button:hover{background:#34372e}.quest-detail-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}.quests-sync-warning{color:#dfc28a;background:#211f18;border:1px solid #625237;border-radius:5px}.quest-edit-button{white-space:nowrap}.quest-detail-actions .quest-complete-button{max-width:230px}@media(max-width:900px){.quests-heading-actions{width:100%;justify-content:space-between}.quest-detail-actions{width:100%;flex-wrap:wrap}.quest-detail-actions button{flex:1}.quest-detail-actions .quest-complete-button{max-width:none}}@media(max-width:600px){.quests-heading-actions{align-items:stretch;flex-direction:column}.quest-admin-add{width:100%}}
+.quest-admin-import{border-color:#465256;color:#c4cfcb}.quest-admin-import:hover{border-color:#806b48;color:#dfc28a}

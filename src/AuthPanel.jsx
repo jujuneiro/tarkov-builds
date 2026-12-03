@@ -31,12 +31,6 @@ export default function AuthPanel({ onSessionChange }) {
   }, [onSessionChange]);
 
   useEffect(() => {
-    if (!message || !session) return undefined;
-    const timeoutId = window.setTimeout(() => setMessage(''), 3000);
-    return () => window.clearTimeout(timeoutId);
-  }, [message, session]);
-
-  useEffect(() => {
     let alive = true;
     async function checkRole() {
       if (!session?.user) { setIsAdmin(false); return; }

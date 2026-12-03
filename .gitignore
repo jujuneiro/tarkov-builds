@@ -25,17 +25,3 @@ dist-ssr
 
 # Local backups
 backup-presets-*/
-
-# Environment variables
-.env
-.env.*
-!.env.example
-
-# Local backups and temporary files
-.backup-quests-*/
-*.backup
-*.backup-*
-*.bak
-*.before-*
-.check-*.cjs
-.verify-*.cjs

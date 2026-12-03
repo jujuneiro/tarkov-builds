@@ -1,0 +1,53 @@
+.quests-page{width:100%;color:#e7e9e5}.quests-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:22px}.quests-kicker{font:600 11px 'Barlow Condensed',sans-serif;letter-spacing:2px;color:#c5a66b}.quests-heading h1{font:700 34px 'Barlow Condensed',sans-serif;margin:4px 0}.quests-heading p{margin:0;color:#829094;font-size:13px}.quests-mode-switch{display:flex;padding:4px;background:#111719;border:1px solid #303a3d;border-radius:7px;gap:4px}.quests-mode-switch button{border:0;background:transparent;color:#829094;padding:10px 24px;font:700 13px 'Barlow Condensed',sans-serif;cursor:pointer;border-radius:4px}.quests-mode-switch button.active{background:#c5a66b;color:#111719}.quests-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}.quest-stat{background:#151a1d;border:1px solid #303a3d;border-radius:6px;padding:14px 16px;min-height:76px}.quest-stat span{display:block;color:#829094;font:600 10px 'Barlow Condensed',sans-serif;letter-spacing:1.5px}.quest-stat strong{display:block;font:700 25px 'Barlow Condensed',sans-serif;margin-top:3px}.quest-progress-track{height:4px;background:#303a3d;border-radius:4px;margin-top:7px;overflow:hidden}.quest-progress-track i{display:block;height:100%;background:#c5a66b}.quests-layout{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);gap:14px;align-items:start}.quests-list-panel,.quest-detail-panel{background:#151a1d;border:1px solid #303a3d;border-radius:6px;min-width:0}.quests-search{padding:12px;border-bottom:1px solid #303a3d}.quests-search input,.quests-filters select{width:100%;background:#0f1416;border:1px solid #303a3d;color:#e7e9e5;border-radius:4px;padding:10px;font:13px Inter,sans-serif;outline:none}.quests-filters{display:grid;gap:7px;padding:12px}.quests-filters select{padding:8px;color:#b9c0be}.quests-list-caption{padding:10px 13px;color:#829094;font:600 10px 'Barlow Condensed',sans-serif;letter-spacing:1.4px;border-block:1px solid #303a3d}.quests-list{max-height:690px;overflow:auto}.quest-row{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:transparent;border:0;border-bottom:1px solid #252e31;padding:11px 12px;color:#e7e9e5;cursor:pointer}.quest-row:hover,.quest-row.selected{background:#20282b}.quest-row.selected{box-shadow:inset 2px 0 #c5a66b}.quest-row.completed strong{text-decoration:line-through;color:#829094}.quest-row-check{width:17px;height:17px;flex:0 0 17px;border:1px solid #596568;border-radius:3px;color:#c5a66b;text-align:center;font-size:12px;line-height:15px}.quest-row-main{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.quest-row-main strong{font-size:12px;font-weight:600;line-height:1.35}.quest-row-main small{font-size:10px;color:#829094;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.quest-row-level{font:600 12px 'Barlow Condensed',sans-serif;color:#c5a66b}.quest-detail-panel{padding:22px}.quest-detail-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding-bottom:20px;border-bottom:1px solid #303a3d}.quest-detail-meta{font-size:11px;color:#c5a66b}.quest-detail-top h2{font:700 27px 'Barlow Condensed',sans-serif;margin:7px 0 10px}.quest-tags{display:flex;flex-wrap:wrap;gap:6px}.quest-tags span{font:600 9px 'Barlow Condensed',sans-serif;color:#aab2b0;border:1px solid #3a4548;border-radius:3px;padding:4px 6px}.quest-tags span.gold{color:#dfc28a;border-color:#806b48}.quest-complete-button{flex:0 0 auto;background:transparent;border:1px solid #806b48;color:#dfc28a;border-radius:4px;padding:10px 12px;font:700 10px 'Barlow Condensed',sans-serif;cursor:pointer}.quest-complete-button.is-done{background:#253029;border-color:#526b55;color:#a7c4a8}.quest-detail-section{padding:18px 0;border-bottom:1px solid #303a3d}.quest-detail-section h3{font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:1.2px;margin:0 0 12px}.quest-detail-section h3 span{color:#829094;margin-left:5px}.quest-objectives{display:grid;gap:8px}.quest-objective{display:flex;align-items:flex-start;gap:12px;background:#1b2225;border:1px solid #303a3d;border-radius:4px;padding:11px}.objective-index{font:700 13px 'Barlow Condensed',sans-serif;color:#c5a66b}.quest-objective p{margin:0;font-size:12px;line-height:1.5}.quest-objective small{display:block;color:#829094;font-size:10px;margin-top:5px}.objective-type{margin-left:auto;color:#687679;font:10px 'Barlow Condensed',sans-serif;text-transform:uppercase}.quest-plain-list{margin:0;padding-left:17px;color:#c2c9c6;font-size:12px;line-height:1.8}.quest-muted,.quests-empty,.quests-message{color:#829094;font-size:12px;padding:20px}.quest-wiki-link{display:inline-block;margin-top:17px;color:#dfc28a;text-decoration:none;font:700 11px 'Barlow Condensed',sans-serif}.quests-error{color:#e0a09a;background:#211a19;border:1px solid #583b37;border-radius:5px}@media(max-width:900px){.quests-layout{grid-template-columns:1fr}.quests-list{max-height:420px}.quest-detail-top{flex-direction:column}.quest-complete-button{width:100%}}@media(max-width:600px){.quests-heading{align-items:flex-start;flex-direction:column}.quests-mode-switch{width:100%}.quests-mode-switch button{flex:1}.quests-overview{grid-template-columns:1fr 1fr}.quest-progress-stat{grid-column:1/-1}.quest-detail-panel{padding:15px}.quest-detail-top h2{font-size:23px}}
+/* === Галочки целей: «нашёл» / «передал» === */
+.quest-objective.is-checked{border-color:#526b55;background:#1a2420}
+.quest-objective.is-checked p{color:#9fb5a1}
+.objective-body{flex:1;min-width:0}
+.objective-side{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:0 0 auto}
+.objective-side .objective-type{margin-left:0}
+.objective-check{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid #3a4548;border-radius:4px;cursor:pointer;user-select:none;color:#aab2b0;font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.8px;text-transform:uppercase;transition:background .15s,border-color .15s,color .15s}
+.objective-check:hover{border-color:#806b48}
+.objective-check.on{background:#253029;border-color:#526b55;color:#a7c4a8}
+.objective-check input,.objective-items input{accent-color:#c5a66b;width:15px;height:15px;margin:0;cursor:pointer}
+.objective-check input:disabled,.objective-items input:disabled{cursor:default}
+.objective-items{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+.objective-items label{display:flex;align-items:center;gap:8px;font-size:11px;color:#c2c9c6;cursor:pointer}
+.quest-complete-button.is-ready{background:#c5a66b;border-color:#c5a66b;color:#111719}
+.quest-row-progress{font:600 11px 'Barlow Condensed',sans-serif;color:#829094;border:1px solid #3a4548;border-radius:3px;padding:2px 5px}
+@media(max-width:600px){.quest-objective{flex-wrap:wrap}.objective-side{flex-direction:row;align-items:center;width:100%;justify-content:space-between;margin-left:0}}
+/* === Подсказки === */
+.quest-hint{margin-top:8px;border:1px solid #806b48;border-radius:4px;background:#1f1d16}
+.quest-hint summary{cursor:pointer;padding:6px 9px;color:#dfc28a;font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.8px;text-transform:uppercase;list-style:none}
+.quest-hint summary::-webkit-details-marker{display:none}
+.quest-hint[open] summary{border-bottom:1px solid #4a3f2b}
+.quest-hint-row{padding:8px 10px;border-bottom:1px solid #2d2a20}
+.quest-hint-row:last-child{border-bottom:0}
+.quest-hint-row strong{display:flex;align-items:center;gap:8px;font-size:12px;color:#e7e9e5}
+.quest-hint-chance{font:700 10px 'Barlow Condensed',sans-serif;color:#111719;background:#c5a66b;border-radius:3px;padding:2px 6px}
+.quest-hint-row p{margin:5px 0 0;font-size:12px;line-height:1.5;color:#c2c9c6}
+.quest-hint-row small{display:block;margin-top:5px;color:#829094;font-size:11px}
+.quest-hint-quest{margin:0;font-size:12px;line-height:1.6;color:#c2c9c6}
+
+/* === Подробные гайды квестов === */
+.quest-guide{margin:0 0 4px;border-bottom:1px solid #303a3d}
+.quest-guide-intro{padding:17px 0;border-bottom:1px solid #303a3d}
+.quest-guide-intro h3,.quest-guide-tips h3{font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:1.2px;margin:0 0 9px;color:#dfc28a}
+.quest-guide-intro p,.quest-guide-tips p{margin:0;color:#c2c9c6;font-size:12px;line-height:1.65}
+.quest-guide-tips{margin:16px 0;padding:13px 14px;background:#211f18;border:1px solid #625237;border-radius:4px;display:grid;gap:7px}
+.quest-guide-tips p+p{padding-top:7px;border-top:1px solid #3c3526}
+.quest-guide-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quest-guide-card{min-width:0;padding:11px;background:#1b2225;border:1px solid #303a3d;border-radius:4px}
+.quest-guide-card strong{display:block;color:#e7e9e5;font-size:12px;line-height:1.45}
+.quest-guide-card small{display:block;margin-top:4px;color:#c5a66b;font-size:10px}
+.quest-guide-card p{margin:7px 0 0;color:#aeb8b5;font-size:11px;line-height:1.55}
+.quest-guide-steps{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.quest-guide-steps li{display:flex;gap:12px;padding:10px;background:#1b2225;border:1px solid #303a3d;border-radius:4px}
+.quest-guide-steps li>span{flex:0 0 24px;color:#c5a66b;font:700 14px 'Barlow Condensed',sans-serif}
+.quest-guide-steps strong{font-size:12px;color:#e7e9e5}
+.quest-guide-steps p{margin:5px 0 0;color:#b8c0bd;font-size:11px;line-height:1.6}
+.quest-guide-steps small{display:block;margin-top:5px;color:#829094;font-size:10px}
+.quest-guide-compact{padding:12px 0}
+.quest-guide-sources{display:flex;flex-wrap:wrap;gap:7px 13px;padding:12px 0;color:#829094;font:600 10px 'Barlow Condensed',sans-serif;letter-spacing:.7px}
+.quest-guide-sources a{color:#c5a66b;text-decoration:none}
+.quest-guide-sources a:hover{text-decoration:underline}
+@media(max-width:600px){.quest-guide-cards{grid-template-columns:1fr}}

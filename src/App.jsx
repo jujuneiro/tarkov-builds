@@ -1,6 +1,8 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { loadWeapons, loadMods, loadPresets } from './api';
 import { calcBuild } from './calc';
+import Quests from './Quests';
+import AuthPanel from './AuthPanel';
 import './App.css';
 
 function ItemImage({ item, variant = 'icon', className = '' }) {
@@ -478,9 +480,10 @@ export default function App() {
         </div>
         <nav className="main-navigation">
           <button className={activePage === 'builder' ? 'active' : ''} onClick={() => setActivePage('builder')}>КОНСТРУКТОР</button>
+            <button className={activePage === 'quests' ? 'active' : ''} onClick={() => setActivePage('quests')}>КВЕСТЫ</button>
 
         </nav>
-        <div className="topbar-right"><span className="online-dot" /> <span>БАЗА ДАННЫХ АКТИВНА</span><span className="topbar-divider" /><span className="version-label">TACTICAL LAB</span></div>
+        <div className="topbar-right"><span className="online-dot" /> <span>БАЗА ДАННЫХ АКТИВНА</span><span className="topbar-divider" /><AuthPanel /><span className="version-label">TACTICAL LAB</span></div>
       </header>
 
       <main className="workspace">
@@ -604,8 +607,7 @@ export default function App() {
         </div>
         <footer className="app-footer"><span>TACTICAL LAB <b>•</b> НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ESCAPE FROM TARKOV</span><span>ДАННЫЕ: TARKOV.DEV</span></footer>
           </>
-        ) : null}
-      </main>
+        ) : activePage === 'quests' ? <Quests /> : null}</main>
     </div>
   );
 }

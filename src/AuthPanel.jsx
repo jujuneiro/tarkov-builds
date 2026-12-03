@@ -78,6 +78,7 @@ export default function AuthPanel({ onSessionChange }) {
           email: email.trim(),
           password,
           options: {
+            emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
             data: { username: username.trim() || email.split('@')[0] },
           },
         });

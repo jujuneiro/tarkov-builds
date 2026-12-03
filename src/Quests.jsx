@@ -5,7 +5,7 @@ import QuestImport from './QuestImport';
 import './Quests.css';
 
 const DATA = `${import.meta.env.BASE_URL}data/`;
-const progressKey = (mode) => `tactical-lab-quests-${mode}`;
+const progressKey = (mode) => `tactical-lab-quests-guest-${mode}`;
 
 // Формат прогресса: { completed: [id квестов], checks: { 'квест:цель': true, 'квест:цель#2': true } }
 // Старый формат { completed: [...] } читается без потерь.
@@ -98,6 +98,7 @@ export default function Quests() {
   const [editingTask, setEditingTask] = useState(null);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [syncWarning, setSyncWarning] = useState('');
+  const [loadedProgressKey, setLoadedProgressKey] = useState('');
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return undefined;
@@ -150,9 +151,48 @@ export default function Quests() {
   }, []);
 
   useEffect(() => {
-    setProgress(readProgress(mode));
+    let alive = true;
+    const userId = sessionUser?.id ?? null;
+    const ownerKey = `${userId ?? 'guest'}:${mode}`;
+
+    setLoadedProgressKey('');
+    setProgress({ completed: [], checks: {} });
+    setSyncWarning('');
     setQuery(''); setTrader('all'); setMap('all'); setStatus('all');
-  }, [mode]);
+
+    async function loadProgress() {
+      if (userId && supabase) {
+        const { data, error } = await supabase
+          .from('quest_progress')
+          .select('quest_id, completed, checks')
+          .eq('user_id', userId)
+          .eq('mode', mode);
+
+        if (!alive) return;
+        if (error) {
+          setSyncWarning(`?? ??????? ????????? ????????: ${error.message}`);
+          return;
+        }
+
+        const rows = data ?? [];
+        const completed = rows.filter((row) => row.completed).map((row) => row.quest_id);
+        const checks = rows.reduce((result, row) => {
+          Object.assign(result, row.checks ?? {});
+          return result;
+        }, {});
+
+        setProgress({ completed, checks });
+        setLoadedProgressKey(ownerKey);
+      } else {
+        if (!alive) return;
+        setProgress(readProgress(mode));
+        setLoadedProgressKey(ownerKey);
+      }
+    }
+
+    loadProgress();
+    return () => { alive = false; };
+  }, [mode, sessionUser?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -223,12 +263,48 @@ export default function Quests() {
   const selectedGuide = selected ? (mergedGuides.quests?.[selected.id] ?? {}) : {};
   const percent = tasks.length ? Math.round((completed.length / tasks.length) * 100) : 0;
 
-  function update(change) {
-    setProgress((current) => {
-      const next = change(current);
+  function update(change, questId) {
+    const ownerKey = `${sessionUser?.id ?? 'guest'}:${mode}`;
+    if (loadedProgressKey !== ownerKey) return;
+
+    const next = change(progress);
+    setProgress(next);
+
+    if (!sessionUser?.id || !supabase) {
       saveProgress(mode, next);
-      return next;
-    });
+      return;
+    }
+
+    const checks = Object.fromEntries(
+      Object.entries(next.checks).filter(([key]) => key.startsWith(`${questId}:`))
+    );
+    const completed = next.completed.includes(questId);
+
+    async function saveCloudProgress() {
+      let result;
+
+      if (!completed && Object.keys(checks).length === 0) {
+        result = await supabase.from('quest_progress').delete()
+          .eq('user_id', sessionUser.id)
+          .eq('mode', mode)
+          .eq('quest_id', questId);
+      } else {
+        result = await supabase.from('quest_progress').upsert({
+          user_id: sessionUser.id,
+          mode,
+          quest_id: questId,
+          completed,
+          checks,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id,mode,quest_id' });
+      }
+
+      if (result.error) {
+        setSyncWarning(`?? ??????? ????????? ????????: ${result.error.message}`);
+      }
+    }
+
+    saveCloudProgress();
   }
 
   function toggleQuest(id) {
@@ -237,7 +313,7 @@ export default function Quests() {
         ? current.completed.filter((x) => x !== id)
         : [...current.completed, id];
       return { ...current, completed: next };
-    });
+    }, id);
   }
 
   // Галочка на всей цели (для целей со списком предметов — сразу на все предметы)
@@ -250,7 +326,7 @@ export default function Quests() {
       set(key);
       (objective.items ?? []).forEach((_, j) => set(itemKey(key, j)));
       return { ...current, checks: nextChecks };
-    });
+    }, task.id);
   }
 
   // Галочка на одном предмете; цель считается выполненной, когда отмечены все предметы
@@ -263,7 +339,7 @@ export default function Quests() {
       const all = (objective.items ?? []).every((_, j) => nextChecks[itemKey(key, j)]);
       if (all) nextChecks[key] = true; else delete nextChecks[key];
       return { ...current, checks: nextChecks };
-    });
+    }, task.id);
   }
 
   const selectedDone = selected ? completedSet.has(selected.id) : false;

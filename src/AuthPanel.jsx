@@ -13,6 +13,7 @@ export default function AuthPanel({ onSessionChange }) {
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [canResendConfirmation, setCanResendConfirmation] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -91,6 +92,7 @@ export default function AuthPanel({ onSessionChange }) {
             : 'Проверь почту и подтверди регистрацию. Затем войди в аккаунт.'
         );
 
+        setCanResendConfirmation(!data.session);
         if (data.session) setOpen(false);
       } else if (view === 'reset') {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -142,6 +144,33 @@ export default function AuthPanel({ onSessionChange }) {
     }
   }
 
+  async function resendConfirmation() {
+    if (!email.trim()) {
+      setError('\u0423\u043a\u0430\u0436\u0438 \u0430\u0434\u0440\u0435\u0441 \u044d\u043b\u0435\u043a\u0442\u0440\u043e\u043d\u043d\u043e\u0439 \u043f\u043e\u0447\u0442\u044b.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const { error: authError } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: {
+          emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+        },
+      });
+
+      if (authError) throw authError;
+      setMessage('\u041f\u0438\u0441\u044c\u043c\u043e \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u044f \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e \u043f\u043e\u0432\u0442\u043e\u0440\u043d\u043e. \u041f\u0440\u043e\u0432\u0435\u0440\u044c \u043f\u043e\u0447\u0442\u0443 \u0438 \u043f\u0430\u043f\u043a\u0443 \u00ab\u0421\u043f\u0430\u043c\u00bb.');
+    } catch (err) {
+      setError(err.message || '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c \u043f\u0438\u0441\u044c\u043c\u043e \u043f\u043e\u0432\u0442\u043e\u0440\u043d\u043e.');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function signOut() {
     setBusy(true);
     setError('');
@@ -297,6 +326,11 @@ export default function AuthPanel({ onSessionChange }) {
             </form>
 
             <div className="tl-auth-links">
+              {view === 'signup' && canResendConfirmation && (
+                <button type="button" onClick={resendConfirmation} disabled={busy}>
+                  {busy ? '\u041e\u0422\u041f\u0420\u0410\u0412\u041b\u042f\u0415\u041c\u2026' : '\u041e\u0422\u041f\u0420\u0410\u0412\u0418\u0422\u042c \u041f\u0418\u0421\u042c\u041c\u041e \u041f\u041e\u0412\u0422\u041e\u0420\u041d\u041e'}
+                </button>
+              )}
               {view === 'login' && (
                 <button onClick={() => { setView('reset'); setMessage(''); setError(''); }}>
                   Забыли пароль?
@@ -310,7 +344,7 @@ export default function AuthPanel({ onSessionChange }) {
               )}
 
               {view === 'login' && (
-                <button onClick={() => { setView('signup'); setMessage(''); setError(''); }}>
+                <button onClick={() => { setView('signup'); setCanResendConfirmation(false); setMessage(''); setError(''); }}>
                   Создать аккаунт
                 </button>
               )}

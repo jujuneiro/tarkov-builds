@@ -1,16 +1,62 @@
-# React + Vite
+﻿# Tactical Lab
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Веб-приложение с инструментами для игроков Escape from Tarkov.
 
-Currently, two official plugins are available:
+Сайт: https://jujuneiro.github.io/tarkov-builds/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Возможности
+- Конфигуратор оружия и модификаций.
+- Расчёт характеристик оружейных сборок.
+- Квесты PvP и PvE.
+- Подсказки и руководства по заданиям.
+- Сохранение прогресса пользователей.
+- Регистрация и авторизация через Supabase.
+- Административное редактирование и импорт заданий.
+- Автономный компонент интерактивной карты Reserve (пока не подключён к навигации).
 
-## React Compiler
+## Технологии
+- React 19
+- Vite 8
+- JavaScript
+- Supabase
+- GitHub Pages
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Локальный запуск
 
-## Expanding the Oxlint configuration
+Установи Node.js, затем выполни в PowerShell:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+    npm.cmd install
+    npm.cmd run dev
+
+## Проверка
+
+    npm.cmd run build
+    npm.cmd run lint
+
+## Переменные окружения
+
+Используются VITE_SUPABASE_URL и VITE_SUPABASE_PUBLISHABLE_KEY.
+Значения хранятся локально в .env.local.
+Не публикуй секретные ключи и не добавляй .env.local в Git.
+
+## Публикация
+
+Сайт размещён на GitHub Pages.
+Базовый путь Vite: /tarkov-builds/.
+Публикация выполняется через GitHub Actions.
+
+## Документация
+- docs/PROJECT_OVERVIEW.md — обзор проекта.
+- docs/CURRENT_STATE.md — текущее состояние.
+- docs/ARCHITECTURE.md — архитектура.
+- docs/DATABASE.md — база данных.
+- docs/DECISIONS.md — технические решения.
+- docs/ROADMAP.md — план развития.
+- docs/CHANGELOG.md — история изменений.
+- docs/AI_HANDOFF.md — передача контекста между ИИ.
+- AI_RULES.md — обязательные правила для ИИ.
+
+## Правила для ИИ
+
+Перед работой читать AI_RULES.md и документацию в docs/.
+После каждого изменения кода обновлять документацию в рамках той же задачи.

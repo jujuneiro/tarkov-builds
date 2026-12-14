@@ -161,7 +161,7 @@ export default function Quests({ mode, setMode, sessionUser }) {
 
         if (!alive) return;
         if (error) {
-          setSyncWarning(`?? ??????? ????????? ????????: ${error.message}`);
+          setSyncWarning(`Не удалось загрузить прогресс: ${error.message}`);
           return;
         }
 
@@ -291,7 +291,7 @@ export default function Quests({ mode, setMode, sessionUser }) {
       }
 
       if (result.error) {
-        setSyncWarning(`?? ??????? ????????? ????????: ${result.error.message}`);
+        setSyncWarning(`Не удалось сохранить прогресс: ${result.error.message}`);
       }
     }
 

@@ -1,8 +1,8 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import './AuthPanel.css';
 
-export default function AuthPanel({ onSessionChange }) {
+export default function AuthPanel({ onSessionChange, onOpenProfile }) {
   const [session, setSession] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [open, setOpen] = useState(false);
@@ -21,7 +21,9 @@ export default function AuthPanel({ onSessionChange }) {
     let alive = true;
 
     supabase.auth.getSession().then(({ data }) => {
-      if (alive) setSession(data.session);
+      if (!alive) return;
+      setSession(data.session);
+      onSessionChange?.(data.session?.user ?? null);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
@@ -211,6 +213,7 @@ export default function AuthPanel({ onSessionChange }) {
             <div className="tl-account-menu">
               <div className="tl-account-email">{session.user.email}</div>
               {isAdmin && <span className="tl-admin-label">ПРАВА АДМИНИСТРАТОРА</span>}
+              <button onClick={() => { setOpen(false); onOpenProfile?.(); }}>Открыть профиль</button>
               <button onClick={signOut} disabled={busy}>Выйти из аккаунта</button>
             </div>
           )}

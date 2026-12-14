@@ -484,3 +484,226 @@ button { color: inherit; }
 
 
 
+/* Группа СБЭУ: кнопка и переключатель */
+.generator-sbeu-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.generator-sbeu-group > .generator-sbeu {
+  width: 100%;
+  min-height: 66px;
+  flex: 0 0 auto;
+}
+
+.generator-sbeu-mode {
+  flex: 1;
+  padding-top: 10px;
+  padding-bottom: 4px;
+}
+
+.generator-sbeu-mode .generator-mode-switch {
+  width: 100%;
+}
+
+.generator-sbeu-mode .generator-mode-option {
+  flex: 1;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+/* Единый стиль блоков мета и СБЭУ */
+.generator-meta-group,
+.generator-sbeu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid #554b37;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #211f19, #171a19);
+  box-sizing: border-box;
+}
+
+/* Одинаковая геометрия основных кнопок */
+.generator-meta-group > .generator-button,
+.generator-sbeu-group > .generator-button {
+  width: 100%;
+  min-height: 66px;
+  flex: 0 0 66px;
+  box-sizing: border-box;
+}
+
+/* Переключатели занимают всю ширину своих блоков */
+.generator-meta-group .generator-mode-area,
+.generator-sbeu-group .generator-mode-area {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.generator-meta-group .generator-mode-switch,
+.generator-sbeu-group .generator-mode-switch {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.generator-meta-group .generator-mode-option,
+.generator-sbeu-group .generator-mode-option {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+/* Сохраняем разные цветовые акценты */
+.generator-meta-group > .generator-button {
+  border-color: #5b523e;
+  background: #22241f;
+}
+
+.generator-sbeu-group > .generator-button {
+  border-color: #63463e;
+  background: #251e1c;
+}
+
+/* === BUILD ECONOMY === */
+.economy-section {
+  margin: 17px 13px 0;
+  padding: 14px 0 0;
+  border-top: 1px solid #303a3d;
+}
+.economy-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: #b99b63;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.15px;
+}
+.economy-heading span:last-child {
+  color: #829094;
+  font-size: 8px;
+}
+.economy-message {
+  padding: 13px 0 4px;
+  color: #9aa6a4;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.economy-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 12px;
+}
+.economy-totals > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #354044;
+  background: #1a2224;
+}
+.economy-totals span {
+  color: #829094;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .7px;
+}
+.economy-totals strong {
+  color: #e4e7df;
+  font: 600 18px 'Barlow Condensed', sans-serif;
+  overflow-wrap: anywhere;
+}
+.economy-totals .economy-grand-total {
+  grid-column: 1 / -1;
+  border-color: #766344;
+  background: #211f1a;
+}
+.economy-grand-total strong {
+  color: #e0c58f;
+  font-size: 23px;
+}
+.economy-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 10px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+.economy-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid #293336;
+}
+.economy-item > span {
+  min-width: 0;
+  color: #bdc6bf;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.economy-item > strong {
+  color: #e0d0aa;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.economy-item > small {
+  grid-column: 1 / -1;
+  color: #829094;
+  font-size: 8px;
+  line-height: 1.4;
+}
+.economy-note {
+  margin-top: 10px;
+  color: #748185;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+/* Поле бюджета МЕТА-генератора */
+.generator-meta-group .meta-budget-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px 2px;
+  border-top: 1px solid #38372f;
+}
+
+.generator-meta-group .meta-budget-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid #514a3a;
+  border-radius: 7px;
+  outline: none;
+  background: #151812;
+  color: #e8e5dc;
+  font: inherit;
+  font-size: 14px;
+}
+
+.generator-meta-group .meta-budget-field input:focus {
+  border-color: #b7a77e;
+  box-shadow: 0 0 0 2px rgba(183, 167, 126, 0.12);
+}
+
+.generator-meta-group .meta-budget-field input::placeholder {
+  color: #77786f;
+}

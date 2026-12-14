@@ -1,8 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadWeapons, loadMods, loadPresets } from './api';
 import { calcBuild } from './calc';
+import {
+  loadEconomyData,
+  loadEconomyContext,
+  calculateBuildEconomy,
+  getItemEconomy,
+  clearEconomyCache,
+} from './economy';
+import { generateBuild as generateSbeuBuild } from './buildGenerator.js';
 import Quests from './Quests';
 import AuthPanel from './AuthPanel';
+import Profile from './Profile';
+import packageJson from '../package.json';
 import './App.css';
 
 function ItemImage({ item, variant = 'icon', className = '' }) {
@@ -97,9 +107,18 @@ function hasConflict(mod, others) {
   ));
 }
 
-function generateBuild(weapon, modsById, mode, priority = 'recoil') {
+function generateMetaBuild(weapon, modsById, mode, priority = 'recoil', budgetOptions = null) {
   const generated = {};
   const chosen = [];
+  const budgetEnabled = Number.isFinite(budgetOptions?.budget);
+  let remainingBudget = budgetEnabled ? budgetOptions.budget : Infinity;
+
+  const getModPrice = (mod) => {
+    if (!budgetEnabled || !budgetOptions?.economyData?.items) return null;
+    const economy = getItemEconomy(mod.id, budgetOptions.economyData, budgetOptions.economyContext);
+    if (!economy || economy.price === null || economy.status === 'unavailable') return null;
+    return economy.price;
+  };
 
   const getModText = (mod) =>
     `${mod.name || ''} ${mod.shortName || ''} ${mod.id || ''}`.toLowerCase();
@@ -211,6 +230,13 @@ function generateBuild(weapon, modsById, mode, priority = 'recoil') {
         }
       }
 
+      if (budgetEnabled) {
+        candidates = candidates.filter((mod) => {
+          const price = getModPrice(mod);
+          return price !== null && price <= remainingBudget;
+        });
+      }
+
       if (!candidates.length) continue;
 
       let selectedMod = null;
@@ -237,6 +263,12 @@ function generateBuild(weapon, modsById, mode, priority = 'recoil') {
       }
 
       if (!selectedMod) continue;
+
+      if (budgetEnabled) {
+        const selectedPrice = getModPrice(selectedMod);
+        if (selectedPrice === null || selectedPrice > remainingBudget) continue;
+        remainingBudget -= selectedPrice;
+      }
 
       generated[key] = selectedMod.id;
       chosen.push(selectedMod);
@@ -347,6 +379,11 @@ function SlotList({ owner, path, ctx }) {
 
 export default function App() {
   const [activePage, setActivePage] = useState('builder');
+  const [gameMode, setGameMode] = useState('pvp');
+  const [sessionUser, setSessionUser] = useState(null);
+  const handleSessionChange = useCallback((user) => {
+    setSessionUser(user);
+  }, []);
   const [weapons, setWeapons] = useState([]);
   const [mods, setMods] = useState([]);
   const [presets, setPresets] = useState([]);
@@ -358,7 +395,13 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [generatorNotice, setGeneratorNotice] = useState('');
   const [metaMode, setMetaMode] = useState('recoil');
+  const [metaBudgetMode, setMetaBudgetMode] = useState('none');
+  const [metaBudget, setMetaBudget] = useState('');
+  const [sbeuMode, setSbeuMode] = useState('random');
   const [openSlot, setOpenSlot] = useState('');
+  const [economyData, setEconomyData] = useState(null);
+  const [economyStatus, setEconomyStatus] = useState('loading');
+  const [economyContext, setEconomyContext] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -378,6 +421,51 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    setEconomyStatus('loading');
+    setEconomyData(null);
+
+    loadEconomyData(gameMode)
+      .then((data) => {
+        if (!active) return;
+        setEconomyData(data);
+        setEconomyStatus('ready');
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('Ошибка загрузки экономики:', err);
+        setEconomyStatus('error');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [gameMode]);
+
+  useEffect(() => {
+    let active = true;
+
+    setEconomyContext(null);
+
+    loadEconomyContext(gameMode, sessionUser)
+      .then((context) => {
+        if (active) setEconomyContext(context);
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('Ошибка загрузки профиля экономики:', err);
+        setEconomyContext({
+          profile: { status: 'error', error: err.message },
+          quests: { status: 'error', error: err.message },
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [gameMode, sessionUser?.id, activePage]);
   const modsById = useMemo(() => new Map(mods.map((mod) => [mod.id, mod])), [mods]);
   const installedMods = useMemo(
     () => Object.values(installed).map((id) => modsById.get(id)).filter(Boolean),
@@ -397,6 +485,10 @@ export default function App() {
     ? presetsById.get(weapon.properties.defaultPreset)
     : null;
   const stats = weapon ? calcBuild(weapon, installedMods) : null;
+  const buildEconomy = useMemo(
+    () => calculateBuildEconomy(weapon, installedMods, economyData, economyContext),
+    [weapon, installedMods, economyData, economyContext],
+  );
 
   const setMod = (key, id) => setInstalled((previous) => {
     const next = {};
@@ -407,18 +499,44 @@ export default function App() {
     return next;
   });
 
+  const resetBuild = () => {
+    setInstalled({});
+    setOpenSlot('');
+  };
   const chooseWeapon = (id) => {
     setSelected(id);
     setInstalled({});
     setOpenSlot('');
   };
 
-  const resetBuild = () => { setInstalled({}); setOpenSlot(''); };
-
   const runMetaGenerator = () => {
     if (!weapon) return;
 
-    const next = generateBuild(weapon, modsById, 'meta', metaMode);
+    const budgetEnabled = metaBudgetMode === 'budget';
+    const budget = Number(metaBudget);
+
+    if (budgetEnabled && (!Number.isFinite(budget) || budget <= 0)) {
+      setGeneratorNotice('Укажи корректный бюджет обвеса в рублях.');
+      return;
+    }
+
+    if (budgetEnabled && economyStatus !== 'ready') {
+      setGeneratorNotice(economyStatus === 'error' ? 'Не удалось загрузить цены. Попробуй обновить данные экономики.' : 'Подожди загрузки цен для бюджетного подбора.');
+      return;
+    }
+
+    const options = budgetEnabled
+      ? { budget, economyData, economyContext }
+      : null;
+    const next = generateMetaBuild(weapon, modsById, 'meta', metaMode, options);
+
+    const spent = budgetEnabled
+      ? Object.values(next).reduce((sum, id) => {
+          const itemEconomy = getItemEconomy(id, economyData, economyContext);
+          return sum + (itemEconomy?.price ?? 0);
+        }, 0)
+      : 0;
+
     setInstalled(next);
     setOpenSlot('');
 
@@ -428,18 +546,50 @@ export default function App() {
       ergo: 'максимальную эргономику',
     };
 
-    setGeneratorNotice(`Мета-сборка готова: ${Object.keys(next).length} модулей. Приоритет: ${labels[metaMode]}.`);
+    if (budgetEnabled && !Object.keys(next).length) {
+      setGeneratorNotice('Не удалось подобрать модули с известными ценами в пределах указанного бюджета.');
+      return;
+    }
+
+    const budgetText = budgetEnabled
+      ? ` Обвес: ${spent.toLocaleString('ru-RU')} ₽ из ${budget.toLocaleString('ru-RU')} ₽.`
+      : '';
+    setGeneratorNotice(`Мета-сборка готова: ${Object.keys(next).length} модулей.${budgetText} Приоритет: ${labels[metaMode]}.`);
   };
 
   const runSbeuGenerator = () => {
     if (!weapons.length) return;
-    const randomWeapon = weapons[Math.floor(Math.random() * weapons.length)];
-    const next = generateBuild(randomWeapon, modsById, 'sbeu');
-    setSelected(randomWeapon.id);
-    setInstalled(next);
-    setOpenSlot('');
-    setGeneratorNotice(`СБЕУ выдала ${randomWeapon.name}: ${Object.keys(next).length} модулей. Комплектация не гарантирует здравый смысл.`);
+
+    const candidates = sbeuMode === 'selected'
+      ? (weapon ? [weapon] : [])
+      : [...weapons]
+          .filter((item) =>
+            item.properties?.caliber !== 'Caliber26x75' &&
+            (item.properties?.slots?.length || 0) > 0
+          )
+          .sort(() => Math.random() - 0.5);
+
+    if (!candidates.length) {
+      setGeneratorNotice(sbeuMode === 'selected'
+        ? 'Сначала выбери оружие в левом списке.'
+        : 'Нет подходящего оружия для генерации.');
+      return;
+    }
+
+    for (const candidate of candidates) {
+      const result = generateSbeuBuild(candidate, modsById);
+      if (!result.success) continue;
+
+      setSelected(candidate.id);
+      setInstalled(result.installed);
+      setOpenSlot('');
+      setGeneratorNotice(`СБЭУ выдала ${candidate.name}: ${Object.keys(result.installed).length} модулей. Сборка прошла проверку совместимости.`);
+      return;
+    }
+
+    setGeneratorNotice('Не удалось создать пригодную сборку для выбранного оружия.');
   };
+
 
   const copyBuild = async () => {
     if (!weapon || !stats) return;
@@ -483,9 +633,10 @@ export default function App() {
         <nav className="main-navigation">
           <button className={activePage === 'builder' ? 'active' : ''} onClick={() => setActivePage('builder')}>КОНСТРУКТОР</button>
             <button className={activePage === 'quests' ? 'active' : ''} onClick={() => setActivePage('quests')}>КВЕСТЫ</button>
+            <button className={activePage === 'profile' ? 'active' : ''} onClick={() => setActivePage('profile')}>ПРОФИЛЬ</button>
 
         </nav>
-        <div className="topbar-right"><span className="online-dot" /> <span>БАЗА ДАННЫХ АКТИВНА</span><span className="topbar-divider" /><AuthPanel /><span className="version-label">TACTICAL LAB</span></div>
+        <div className="topbar-right"><span className="online-dot" /> <span>БАЗА ДАННЫХ АКТИВНА</span><span className="topbar-divider" /><AuthPanel onSessionChange={handleSessionChange} onOpenProfile={() => setActivePage('profile')} /><span className="version-label">TACTICAL LAB</span></div>
       </header>
 
       <main className="workspace">
@@ -516,6 +667,37 @@ export default function App() {
     </button>
 
     <div className="generator-mode-area">
+      <span className="generator-mode-caption">РЕЖИМ СБОРКИ</span>
+      <div className="generator-mode-switch" role="group" aria-label="Бюджет мета-сборки">
+        {[
+          { value: 'none', label: 'Без бюджета' },
+          { value: 'budget', label: 'По бюджету' },
+        ].map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={`generator-mode-option ${metaBudgetMode === option.value ? 'active' : ''}`}
+            onClick={() => setMetaBudgetMode(option.value)}
+            aria-pressed={metaBudgetMode === option.value}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {metaBudgetMode === 'budget' && (
+        <label className="meta-budget-field">
+          <span className="generator-mode-caption">БЮДЖЕТ ОБВЕСА, ₽</span>
+          <input
+            type="number"
+            min="1"
+            step="1000"
+            value={metaBudget}
+            onChange={(event) => setMetaBudget(event.target.value)}
+            placeholder="Например, 150000"
+          />
+        </label>
+      )}
+
       <span className="generator-mode-caption">ПРИОРИТЕТ МЕТА-СБОРКИ</span>
       <div className="generator-mode-switch" role="group" aria-label="Приоритет мета-сборки">
         {[
@@ -537,7 +719,8 @@ export default function App() {
     </div>
   </div>
 
-  <button
+  <div className="generator-sbeu-group">
+<button
     type="button"
     className="generator-button generator-sbeu"
     onClick={runSbeuGenerator}
@@ -549,6 +732,26 @@ export default function App() {
     </span>
     <i>↗</i>
   </button>
+  <div className="generator-mode-area generator-sbeu-mode">
+    <span className="generator-mode-caption">РЕЖИМ ВЫБОРА ОРУЖИЯ</span>
+    <div className="generator-mode-switch" role="group" aria-label="Режим выбора оружия СБЭУ">
+      {[
+        { value: 'random', label: 'Случайное' },
+        { value: 'selected', label: 'Выбранное' },
+      ].map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={`generator-mode-option ${sbeuMode === option.value ? 'active' : ''}`}
+          onClick={() => setSbeuMode(option.value)}
+          aria-pressed={sbeuMode === option.value}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  </div>
+</div>
 </div>
           {generatorNotice && <div className="generator-notice">{generatorNotice}</div>}
         </section>
@@ -596,6 +799,35 @@ export default function App() {
                   <Metric label="ЭРГОНОМИКА" value={stats.ergonomics} icon="⌁" />
                   <Metric label="МАССА" value={stats.weight} unit="кг" icon="◈" />
                 </div>
+                <section className="economy-section">
+                  <div className="economy-heading">
+                    <span>ЭКОНОМИКА СБОРКИ</span>
+                    <span>{economyStatus === 'ready' ? 'TARKOV.DEV' : economyStatus === 'loading' ? 'ЗАГРУЗКА' : 'НЕДОСТУПНО'}</span>
+                  </div>
+                  {economyStatus === 'loading' ? (
+                    <div className="economy-message">Загрузка цен и предложений торговцев...</div>
+                  ) : economyStatus === 'error' ? (
+                    <div className="economy-message">Не удалось загрузить экономические данные. Конструктор продолжает работать.</div>
+                  ) : (
+                    <>
+                      <div className="economy-totals">
+                        <div><span>ОРУЖИЕ</span><strong>{buildEconomy.weaponPrice !== null ? `${buildEconomy.weaponPrice.toLocaleString('ru-RU')} ₽` : 'Нет данных'}</strong></div>
+                        <div><span>ОБВЕС</span><strong>{buildEconomy.modsTotal !== null ? `${buildEconomy.modsTotal.toLocaleString('ru-RU')} ₽` : 'Неполные данные'}</strong></div>
+                        <div className="economy-grand-total"><span>ВСЯ СБОРКА</span><strong>{buildEconomy.total !== null ? `${buildEconomy.total.toLocaleString('ru-RU')} ₽` : 'Не рассчитано'}</strong></div>
+                      </div>
+                      <div className="economy-items">
+                        {[...(buildEconomy.weapon ? [buildEconomy.weapon] : []), ...buildEconomy.mods].map((item, index) => (
+                          <div className="economy-item" key={`${item.id}-${index}`}>
+                            <span>{item.name}</span>
+                            <strong>{item.price !== null ? `${item.price.toLocaleString('ru-RU')} ₽` : 'Нет цены'}</strong>
+                            <small>{item.source === 'flea' ? 'Барахолка' : item.source === 'trader' ? `Торговец: ${item.trader || 'неизвестен'}` : 'Источник неизвестен'} · {item.status === 'available' ? 'Доступно' : item.status === 'unavailable' ? 'Недоступно' : 'Проверить профиль'}</small>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="economy-note">Доступность зависит от уровня персонажа, торговцев, репутации и выполненных квестов.</div>
+                    </>
+                  )}
+                </section>
                 <div className="installed-section"><div className="installed-heading"><span>УСТАНОВЛЕННЫЕ МОДУЛИ</span><span>{installedMods.length}</span></div>
                   {installedMods.length ? <ul className="installed-list">{installedMods.map((mod) => <li key={mod.id}><ItemImage item={mod} /><span className="installed-check">✓</span><span>{mod.name}</span></li>)}</ul> : <div className="no-mods">Пока нет установленных модулей</div>}
                 </div>
@@ -607,15 +839,9 @@ export default function App() {
             )}
           </aside>
         </div>
-        <footer className="app-footer"><span>TACTICAL LAB <b>•</b> НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ESCAPE FROM TARKOV</span><span>ДАННЫЕ: TARKOV.DEV</span></footer>
+        <footer className="app-footer"><span>TACTICAL LAB <b>•</b> v{packageJson.version} <b>•</b> НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ESCAPE FROM TARKOV</span><span>ДАННЫЕ: TARKOV.DEV</span></footer>
           </>
-        ) : activePage === 'quests' ? <Quests /> : null}</main>
+        ) : activePage === 'quests' ? <Quests mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : activePage === 'profile' ? <Profile mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : null}</main>
     </div>
   );
 }
-
-
-
-
-
-

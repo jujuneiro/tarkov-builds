@@ -77,8 +77,8 @@ function GuideCard({ item }) {
   return <div className="quest-guide-card"><strong>{item.title}</strong>{item.map && <small>{item.map}</small>}{item.text && <p>{item.text}</p>}{item.key && <p><b>Ключ:</b> {item.key}</p>}{item.where && <p><b>Где найти:</b> {item.where}</p>}</div>;
 }
 
-export default function Quests() {
-  const [mode, setMode] = useState('pvp');
+export default function Quests({ mode, setMode, sessionUser }) {
+
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -91,7 +91,7 @@ export default function Quests() {
   const [hints, setHints] = useState({});
   const [guides, setGuides] = useState({});
   const [databaseGuides, setDatabaseGuides] = useState({});
-  const [sessionUser, setSessionUser] = useState(null);
+
   const [isAdmin, setIsAdmin] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -100,15 +100,6 @@ export default function Quests() {
   const [syncWarning, setSyncWarning] = useState('');
   const [loadedProgressKey, setLoadedProgressKey] = useState('');
 
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return undefined;
-    let alive = true;
-    supabase.auth.getSession().then(({ data }) => { if (alive) setSessionUser(data.session?.user ?? null); });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSessionUser(session?.user ?? null);
-    });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
-  }, []);
 
   useEffect(() => {
     if (!supabase) return undefined;

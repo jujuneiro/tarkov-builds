@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { loadWeapons, loadMods, loadPresets } from './api';
 import { calcBuild } from './calc';
 import {
@@ -20,9 +20,30 @@ import { personalBuild } from './personalBuild.js';
 import ShoppingList from './ShoppingList.jsx';
 import './App.css';
 
+const Atlas = lazy(() => import('./maps/Atlas.jsx'));
+const mapRoute = () => window.location.hash.startsWith('#map=') ? window.location.hash : '';
+const modeFromRoute = hash => new URLSearchParams(hash.slice(1)).get('mode') === 'pve' ? 'pve' : 'pvp';
+
 export default function App() {
-  const [activePage, setActivePage] = useState('builder');
-  const [gameMode, setGameMode] = useState('pvp');
+  const [route,setRoute] = useState(mapRoute);
+  const [activePage, setActivePage] = useState(route ? 'maps' : 'builder');
+  const [gameMode, setGameMode] = useState(() => modeFromRoute(route));
+  useEffect(() => {
+    function jump() {
+      const hash=mapRoute();
+      if(!hash)return;
+      setRoute(hash);
+      setGameMode(modeFromRoute(hash));
+      setActivePage('maps');
+    }
+    window.addEventListener('hashchange',jump);
+    return () => window.removeEventListener('hashchange',jump);
+  },[]);
+  useEffect(() => {
+    if(activePage!=='maps'){
+      if(mapRoute())history.replaceState(history.state,'',location.pathname+location.search);
+    }
+  },[activePage]);
   const [sessionUser, setSessionUser] = useState(null);
   const handleSessionChange = useCallback((user) => {
     setSessionUser(user);
@@ -259,11 +280,11 @@ export default function App() {
     }
   };
 
-  if (status === 'loading') {
+  if (activePage === 'builder' && status === 'loading') {
     return <main className="state-screen"><div className="loading-mark">TL</div><div className="state-title">Загружаем арсенал</div><p>Подготавливаем базу оружия и модулей…</p><div className="loading-line"><span /></div></main>;
   }
 
-  if (status === 'error') {
+  if (activePage === 'builder' && status === 'error') {
     return <main className="state-screen"><div className="state-icon error-icon">!</div><div className="state-title">Не удалось загрузить данные</div><p className="state-error">{error}</p><p>Проверь, что файлы weapons.json и mods.json находятся в public/data.</p><button className="button button-primary" onClick={() => window.location.reload()}>Повторить загрузку</button></main>;
   }
 
@@ -281,6 +302,7 @@ export default function App() {
         <nav className="main-navigation">
           <button className={activePage === 'builder' ? 'active' : ''} onClick={() => setActivePage('builder')}>КОНСТРУКТОР</button>
             <button className={activePage === 'quests' ? 'active' : ''} onClick={() => setActivePage('quests')}>КВЕСТЫ</button>
+            <button className={activePage === 'maps' ? 'active' : ''} onClick={() => { if(activePage !== 'maps') { setRoute(''); setActivePage('maps'); } }}>КАРТЫ</button>
             <button className={activePage === 'profile' ? 'active' : ''} onClick={() => setActivePage('profile')}>ПРОФИЛЬ</button>
 
         </nav>
@@ -500,6 +522,10 @@ export default function App() {
         </div>
         <footer className="app-footer"><span>TACTICAL LAB <b>•</b> v{packageJson.version} <b>•</b> НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ESCAPE FROM TARKOV</span><span>ДАННЫЕ: TARKOV.DEV</span></footer>
           </>
+        ) : activePage === 'maps' ? (
+          <Suspense fallback={<p role="status">Загружаем карты…</p>}>
+            <Atlas key={route} route={route} context={economyContext} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser}/>
+          </Suspense>
         ) : activePage === 'quests' ? <Quests profile={economyContext?.profile?.data} key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : activePage === 'profile' ? <Profile key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : null}</main>
     </div>
   );

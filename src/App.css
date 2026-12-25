@@ -707,3 +707,19 @@ button { color: inherit; }
 .generator-meta-group .meta-budget-field input::placeholder {
   color: #77786f;
 }
+
+@media(max-width:1150px){
+ .topbar .topbar-right>span,.topbar .brand-caption{display:none}
+ .main-navigation{margin-right:12px}
+ .main-navigation button{padding-inline:8px}
+}
+@media(max-width:850px){
+ .app-shell .topbar{height:100px;padding:6px 12px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:48px 40px;gap:0}
+ .app-shell .topbar-right{grid-column:2;grid-row:1;min-width:0;justify-content:flex-end}
+ .app-shell .main-navigation{width:100%;grid-column:1/-1;grid-row:2;margin:0;gap:2px}
+ .app-shell .main-navigation button{font-size:clamp(9px,2.55vw,11px);flex:auto;padding:9px 3px;letter-spacing:.5px}
+ .topbar .brand-mark{width:31px;height:31px}
+ .topbar .brand-name{font-size:14px}
+ .topbar .brand-lockup{gap:7px}
+}
+@media(max-width:400px){.topbar .brand-name{font-size:12px;letter-spacing:.8px}.topbar .tl-auth-status{font-size:8px}}

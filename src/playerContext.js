@@ -31,6 +31,7 @@ export async function loadEconomyContext(mode, sessionUser) {
       const progress = readGuestJson(PROGRESS_KEY(apiMode), { completed: [] });
       questResult = {
         status: 'ready',
+        checks: progress?.checks ?? {},
         completed: Array.isArray(progress?.completed) ? progress.completed : [],
       };
     } catch (error) {
@@ -50,7 +51,7 @@ export async function loadEconomyContext(mode, sessionUser) {
       .maybeSingle(),
 
     supabase.from('quest_progress')
-      .select('quest_id, completed')
+      .select('quest_id, completed, checks')
       .eq('user_id', userId)
       .eq('mode', apiMode),
   ]);
@@ -64,6 +65,7 @@ export async function loadEconomyContext(mode, sessionUser) {
       ? { status: 'error', error: questResult.error.message }
       : {
           status: 'ready',
+          checks: Object.assign({}, ...(questResult.data ?? []).map(row => row.checks ?? {})),
           completed: (questResult.data ?? [])
             .filter((row) => row.completed)
             .map((row) => row.quest_id),

@@ -52,15 +52,14 @@ export function generateMetaBuild(weapon, modsById, {
     }
 
     const candidate = {
-      mod, price, maxCount, score: scoreMod(mod, priority),
+      mod, price, maxCount, leaf: !mod.properties?.slots?.length, score: scoreMod(mod, priority),
       flashlight: /flashlight|weaponlight|tactical light|фонар|факел/.test(text),
     };
     candidates.set(id, candidate);
     return candidate;
   }
 
-  function add(plan, owner, slot, id) {
-    const item = candidateFor(id);
+  function add(plan, owner, slot, id, item = candidateFor(id)) {
     if (!item || (item.flashlight && plan.flashlight)) return null;
     if (item.maxCount !== Infinity && plan.parts.filter(part => part.mod.id === id).length >= item.maxCount) {
       return null;
@@ -116,7 +115,18 @@ export function generateMetaBuild(weapon, modsById, {
       for (const slot of slots) {
         let best = null;
         for (const { id } of slot.filters?.allowedItems ?? []) {
-          const next = add(plan, owner, slot, id);
+          const item = candidateFor(id);
+          if (!item) continue;
+          // Без дочерних слотов оценка окончательная. Не создаём заведомо проигрывающие ветви.
+          if (item.leaf) {
+            const score = plan.score + item.score;
+            if ((plan.parts.length && score <= plan.score) ||
+                (best && (score < best.score || (score === best.score && plan.spent + item.price >= best.spent)))) continue;
+            const leaf = add(plan, owner, slot, id, item);
+            if (leaf) best = leaf;
+            continue;
+          }
+          const next = add(plan, owner, slot, id, item);
           if (!next) continue;
           const complete = completeRequired(next, requiredSlots(next.parts.at(-1)));
           if (!complete) continue;

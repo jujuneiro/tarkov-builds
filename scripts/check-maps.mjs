@@ -58,7 +58,11 @@ try{
  await m.locator('.atlas-pin').first().tap();await m.locator('.atlas-detail').waitFor();await shot(m,'phone');
  await m.tap('.atlas-close');await m.tap('.atlas-toggle');await shot(m,'filters');
  assert.ok(await m.locator('.atlas-row').count()>=34);
+ await m.locator('.atlas-tools').getByText('Ничего',{exact:true}).tap();
  await m.tap('.atlas-done');
+ await m.getByText(/Нет меток по выбранным условиям/).waitFor();
+ await m.getByText('Сбросить фильтры',{exact:true}).tap();
+ await m.locator('.atlas-pin').first().waitFor();
  for(const [width,height] of [[360,740],[768,940],[1920,1080]]){
   await m.setViewportSize({width,height});
   assert.ok(await m.evaluate(()=>document.body.scrollWidth<=innerWidth),'overflow '+width);

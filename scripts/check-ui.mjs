@@ -29,7 +29,7 @@ try {
   const items = Object.fromEntries([...weapons, ...mods].map(({ id }) =>
     [id, { lastLowPrice: 1000, minLevelForFlea: 1, lastOfferCount: 5, types: [] }]));
   await context.route('https://json.tarkov.dev/**', route => route.fulfill({
-    json: { data: route.request().url().endsWith('/items') ? { items } : {} },
+    json: { data: route.request().url().endsWith('/items') ? { items } : { test: { normalizedName:'prapor', levels:[] } } },
   }));
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));

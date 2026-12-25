@@ -83,9 +83,13 @@ export async function loadModsLive() {
 }
 
 async function loadLocal(name) {
-  const res = await fetch(`${import.meta.env.BASE_URL}data/${name}.json`);
+  const res = await fetch(`${import.meta.env.BASE_URL}data/${name}.json`, {signal: AbortSignal.timeout(15000)});
   if (!res.ok) throw new Error('Нет файла data/' + name + '.json');
-  return res.json();
+  const rows = await res.json();
+  if (!Array.isArray(rows) || !rows.length || rows.some(row => !row?.id || (name !== 'presets' && !row.name))) {
+    throw Error('Пустой или повреждённый файл ' + name + '.json');
+  }
+  return rows;
 }
 
 export const loadWeapons = () => loadLocal('weapons');

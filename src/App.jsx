@@ -7,9 +7,8 @@ import {
 } from './economy';
 import { generateBuild as generateSbeuBuild } from './buildGenerator.js';
 import { generateMetaBuild } from './metaGenerator.js';
-import Quests from './Quests';
+import PageBoundary from './PageBoundary.jsx';
 import AuthPanel from './AuthPanel';
-import Profile from './Profile';
 import packageJson from '../package.json';
 import { ItemImage, Metric, SlotList } from './BuilderParts';
 import { replaceSlot, validateBuild } from './buildValidator.js';
@@ -20,6 +19,8 @@ import { personalBuild } from './personalBuild.js';
 import ShoppingList from './ShoppingList.jsx';
 import './App.css';
 
+const Quests = lazy(() => import('./Quests.jsx'));
+const Profile = lazy(() => import('./Profile.jsx'));
 const Atlas = lazy(() => import('./maps/Atlas.jsx'));
 const mapRoute = () => window.location.hash.startsWith('#map=') ? window.location.hash : '';
 const modeFromRoute = hash => new URLSearchParams(hash.slice(1)).get('mode') === 'pve' ? 'pve' : 'pvp';
@@ -31,7 +32,10 @@ export default function App() {
   useEffect(() => {
     function jump() {
       const hash=mapRoute();
-      if(!hash)return;
+      if(!hash){
+        if(location.hash.startsWith('#build='))setActivePage('builder');
+        return;
+      }
       setRoute(hash);
       setGameMode(modeFromRoute(hash));
       setActivePage('maps');
@@ -63,11 +67,12 @@ export default function App() {
   const [metaBudget, setMetaBudget] = useState('');
   const [sbeuMode, setSbeuMode] = useState('random');
   const [openSlot, setOpenSlot] = useState('');
-  const { economyData, economyStatus, economyContext } = useEconomy(gameMode, sessionUser?.id, activePage);
+  const { economyData, economyStatus, economyContext, retryMarket } = useEconomy(gameMode, sessionUser?.id, activePage);
 
   useEffect(() => {
+    if (activePage !== 'builder' || status !== 'loading') return;
     let active = true;
-    Promise.all([loadWeapons(), loadMods(), loadPresets()])
+    Promise.all([loadWeapons(), loadMods(), loadPresets().catch(() => [])])
       .then(([weaponData, modData, presetData]) => {
         if (!active) return;
         setWeapons([...weaponData].sort((a, b) => a.name.localeCompare(b.name, 'ru')));
@@ -81,7 +86,7 @@ export default function App() {
         setStatus('error');
       });
     return () => { active = false; };
-  }, []);
+  }, [activePage, status]);
 
   const modsById = useMemo(() => new Map(mods.map((mod) => [mod.id, mod])), [mods]);
   const openSnapshot = useCallback((snapshot) => {
@@ -123,7 +128,7 @@ export default function App() {
   const weaponPreset = weapon?.properties?.defaultPreset
     ? presetsById.get(weapon.properties.defaultPreset)
     : null;
-  const stats = weapon ? calcBuild(weapon, installedMods) : null;
+  const stats = useMemo(() => weapon ? calcBuild(weapon, installedMods) : null, [weapon, installedMods]);
   const buildEconomy = useMemo(
     () => calculateBuildEconomy(weapon, installedMods, economyData, economyContext),
     [weapon, installedMods, economyData, economyContext],
@@ -222,7 +227,7 @@ export default function App() {
     const notice = result.improved
       ? `Мета-сборка готова. Установлено модулей — ${Object.keys(result.installed).length}. Цель — ${labels[metaMode]}.`
       : 'Подобран совместимый обвес. Улучшить характеристики по выбранному приоритету не удалось.';
-    setGeneratorNotice(notice + budgetText);
+    setGeneratorNotice(notice + budgetText + (budgetEnabled && economyData?.offline ? ' Расчёт по локальным ценам. Уточни наличие в игре.' : ''));
   };
 
   const runSbeuGenerator = () => {
@@ -280,14 +285,6 @@ export default function App() {
     }
   };
 
-  if (activePage === 'builder' && status === 'loading') {
-    return <main className="state-screen"><div className="loading-mark">TL</div><div className="state-title">Загружаем арсенал</div><p>Подготавливаем базу оружия и модулей…</p><div className="loading-line"><span /></div></main>;
-  }
-
-  if (activePage === 'builder' && status === 'error') {
-    return <main className="state-screen"><div className="state-icon error-icon">!</div><div className="state-title">Не удалось загрузить данные</div><p className="state-error">{error}</p><p>Проверь, что файлы weapons.json и mods.json находятся в public/data.</p><button className="button button-primary" onClick={() => window.location.reload()}>Повторить загрузку</button></main>;
-  }
-
   const ctx = { modsById, installed, weapon, setMod, openSlot, setOpenSlot };
   const playerKey = (sessionUser?.id ?? 'guest') + ':' + gameMode;
   const caliber = (weapon?.properties?.caliber || '').replace('Caliber', '') || '—';
@@ -306,17 +303,32 @@ export default function App() {
             <button className={activePage === 'profile' ? 'active' : ''} onClick={() => setActivePage('profile')}>ПРОФИЛЬ</button>
 
         </nav>
-        <div className="topbar-right"><span className="online-dot" /> <span>БАЗА ДАННЫХ АКТИВНА</span><span className="topbar-divider" /><AuthPanel onSessionChange={handleSessionChange} onOpenProfile={() => setActivePage('profile')} /><span className="version-label">TACTICAL LAB</span></div>
+        <div className="topbar-right"><span className="online-dot" /> <span>{activePage === 'builder' && status !== 'ready' ? (status === 'loading' ? 'ЗАГРУЗКА' : 'ОШИБКА ДАННЫХ') : 'TACTICAL LAB'}</span><span className="topbar-divider" /><AuthPanel onSessionChange={handleSessionChange} onOpenProfile={() => setActivePage('profile')} /><span className="version-label">v{packageJson.version}</span></div>
       </header>
 
       <main className="workspace">
-        {activePage === 'builder' ? (
+        <PageBoundary key={activePage}>
+        <Suspense fallback={<p role="status" className="page-state">Загружаем раздел…</p>}>
+        {activePage === 'builder' && status === 'loading' ? (
+          <div role="status" className="state-screen"><div className="loading-mark">TL</div><div className="state-title">Загружаем арсенал</div><div className="loading-line"><span /></div></div>
+        ) : activePage === 'builder' && status === 'error' ? (
+          <div role="alert" className="page-state"><h2>Не удалось загрузить арсенал</h2>
+            <p>{error}</p><button className="button button-primary" onClick={() => setStatus('loading')}>Повторить загрузку</button></div>
+        ) : activePage === 'builder' ? (
           <>
         <section className="page-heading">
           <div><div className="eyebrow">ОРУЖЕЙНАЯ МАСТЕРСКАЯ <span> / </span> КОНФИГУРАТОР</div><h1>Конструктор <em>сборок</em></h1><p>Подбери оружие, установи обвес и контролируй характеристики в реальном времени.</p></div>
           <div className="database-counts"><div><strong>{weapons.length}</strong><span>ЕДИНИЦ ОРУЖИЯ</span></div><div><strong>{mods.length}</strong><span>МОДУЛЕЙ В БАЗЕ</span></div></div>
         </section>
 
+        {!presets.length && <p className="price-note" role="status">Изображения пресетов недоступны. Показаны базовые модели оружия.</p>}
+        {economyStatus === 'loading' ? <p role="status" className="price-note">Загружаем цены {gameMode.toUpperCase()}…</p> :
+          (economyData?.offline || economyStatus === 'error') && <div className="price-note" role="status">
+            <span>{economyData?.offline
+              ? 'Локальные цены ' + gameMode.toUpperCase() + ' от ' + new Date(economyData.loadedAt).toLocaleString('ru-RU', {timeZone:'UTC'}) + ' UTC. Бюджет ориентировочный. Для подбора по профилю нужны свежие предложения.'
+              : 'Нет данных о ценах. Доступны ручная сборка, СБЭУ и META без бюджета.'}</span>
+            <button onClick={retryMarket}>Обновить цены</button>
+          </div>}
         <section className="generator-bar" aria-label="Генераторы сборок">
           <div className="generator-intro"><span className="generator-overline">АВТОМАТИЧЕСКАЯ СБОРКА</span><strong>Генераторы</strong><small>Подбери идеальную конфигурацию или доверься хаосу.</small></div>
           <div className="generator-actions">
@@ -359,7 +371,7 @@ export default function App() {
         {['pvp','pve'].map(m => <button key={m} aria-pressed={gameMode === m}
           onClick={() => { setGameMode(m); setGeneratorNotice(''); }}>{m.toUpperCase()}</button>)}
         <button onClick={() => setActivePage('profile')}>Настроить профиль</button>
-        <span>Только доступные предложения</span>
+        <span>{economyData?.offline ? 'Нет свежих предложений' : 'Только доступные предложения'}</span>
       </div>}
       {metaBudgetMode !== 'none' && (
         <label className="meta-budget-field">
@@ -443,7 +455,7 @@ export default function App() {
             <div className="weapon-list">
               {visibleWeapons.map((item) => (
                 <button key={item.id} className={`weapon-row ${selected === item.id ? 'active' : ''}`} onClick={() => chooseWeapon(item.id)}>
-                  <ItemImage item={presetsById.get(item.properties?.defaultPreset) || item} />
+                  <ItemImage item={item} preset={presetsById.get(item.properties?.defaultPreset)} />
                   <span className="weapon-row-copy"><strong>{item.name}</strong><small>{item.shortName || 'Оружие'}</small></span>
                   <span className="weapon-arrow">›</span>
                 </button>
@@ -457,7 +469,7 @@ export default function App() {
             <div className="panel-heading"><div><span className="section-index">02</span><h2>Конфигурация</h2></div><span className="panel-kicker">MODIFICATION</span></div>
             {weapon ? (
               <>
-                <div className="weapon-identity"><ItemImage item={weaponPreset || weapon} variant="large" className="weapon-hero-image" /><div className="weapon-identity-copy"><span>ВЫБРАННАЯ ПЛАТФОРМА</span><h3>{weapon.name}</h3><p>{weapon.shortName || 'Оружейная платформа'} <i>•</i> {caliber}</p></div><span className="selected-tag">ВЫБРАНО</span></div>
+                <div className="weapon-identity"><ItemImage item={weapon} preset={weaponPreset} variant="large" className="weapon-hero-image" /><div className="weapon-identity-copy"><span>ВЫБРАННАЯ ПЛАТФОРМА</span><h3>{weapon.name}</h3><p>{weapon.shortName || 'Оружейная платформа'} <i>•</i> {caliber}</p></div><span className="selected-tag">ВЫБРАНО</span></div>
                 <div className="slots-toolbar"><span>УСТАНОВКА МОДУЛЕЙ</span><span>{installedMods.length} УСТАНОВЛЕНО</span></div>
                 <div className="slots-scroll"><SlotList owner={weapon} path="" ctx={ctx} /></div>
                 <div className="build-actions"><span className="build-hint">{validation.valid ? 'Совместимость проверена.' : validation.errors[0]}</span><button className="button button-ghost" onClick={resetBuild} disabled={!installedMods.length}>↺ Сбросить сборку</button></div>
@@ -481,7 +493,7 @@ export default function App() {
                 <section className="economy-section">
                   <div className="economy-heading">
                     <span>ЭКОНОМИКА СБОРКИ</span>
-                    <span>{economyStatus === 'ready' ? 'TARKOV.DEV' : economyStatus === 'loading' ? 'ЗАГРУЗКА' : 'НЕДОСТУПНО'}</span>
+                    <span>{economyStatus === 'ready' ? (economyData.offline ? 'ЛОКАЛЬНЫЕ ЦЕНЫ' : 'TARKOV.DEV') : economyStatus === 'loading' ? 'ЗАГРУЗКА' : 'НЕДОСТУПНО'}</span>
                   </div>
                   {economyStatus === 'loading' ? (
                     <div className="economy-message">Загрузка цен и предложений торговцев...</div>
@@ -499,7 +511,7 @@ export default function App() {
                           <div className="economy-item" key={`${item.id}-${index}`}>
                             <span>{item.name}</span>
                             <strong>{item.price !== null ? `${item.price.toLocaleString('ru-RU')} ₽` : 'Нет цены'}</strong>
-                            <small>{item.source === 'flea' ? 'Барахолка' : item.source === 'trader' ? `Торговец: ${item.trader || 'неизвестен'}` : 'Источник неизвестен'} · {item.status === 'available' ? 'Доступно' : item.status === 'unavailable' ? 'Недоступно' : 'Проверить профиль'}</small>
+                            <small>{item.source === 'flea' ? 'Барахолка' : item.source === 'trader' ? `Торговец: ${item.trader || 'неизвестен'}` : 'Источник неизвестен'} · {economyData.offline ? 'Уточни наличие' : item.status === 'available' ? 'Доступно' : item.status === 'unavailable' ? 'Недоступно' : 'Проверить профиль'}</small>
                           </div>
                         ))}
                       </div>
@@ -526,7 +538,10 @@ export default function App() {
           <Suspense fallback={<p role="status">Загружаем карты…</p>}>
             <Atlas key={route} route={route} context={economyContext} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser}/>
           </Suspense>
-        ) : activePage === 'quests' ? <Quests profile={economyContext?.profile?.data} key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : activePage === 'profile' ? <Profile key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : null}</main>
+        ) : activePage === 'quests' ? <Quests profile={economyContext?.profile?.data} key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : activePage === 'profile' ? <Profile key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : null}
+        </Suspense>
+        </PageBoundary>
+      </main>
     </div>
   );
 }

@@ -30,6 +30,16 @@ export default function AuthPanel({ onSessionChange, onOpenProfile }) {
       setSession(nextSession);
       onSessionChange?.(nextSession?.user ?? null);
 
+      if (event === 'SIGNED_OUT') {
+        setOpen(false);
+        setView('login');
+        setUsername('');
+        setEmail('');
+        setPassword('');
+        setConfirmPassword('');
+        setCanResendConfirmation(false);
+      }
+
       if (event === 'PASSWORD_RECOVERY') {
         setView('recovery');
         setOpen(true);
@@ -69,6 +79,12 @@ export default function AuthPanel({ onSessionChange, onOpenProfile }) {
     return () => { alive = false; };
   }, [session?.user?.id]);
 
+  useEffect(() => {
+    if (!session || !message || open) return;
+    const timeout = setTimeout(() => setMessage(''), 3000);
+    return () => clearTimeout(timeout);
+  }, [session, message, open]);
+
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
@@ -95,7 +111,7 @@ export default function AuthPanel({ onSessionChange, onOpenProfile }) {
         );
 
         setCanResendConfirmation(!data.session);
-        if (data.session) setOpen(false);
+        if (data.session) { setPassword(''); setOpen(false); }
       } else if (view === 'reset') {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
@@ -136,6 +152,7 @@ export default function AuthPanel({ onSessionChange, onOpenProfile }) {
 
         if (authError) throw authError;
 
+        setPassword('');
         setMessage('Вход выполнен.');
         setOpen(false);
       }
@@ -184,7 +201,8 @@ export default function AuthPanel({ onSessionChange, onOpenProfile }) {
     } else {
       setSession(null);
       setIsAdmin(false);
-      setMessage('Вы вышли из аккаунта.');
+      setOpen(false);
+      setMessage('');
     }
 
     setBusy(false);
@@ -211,6 +229,7 @@ export default function AuthPanel({ onSessionChange, onOpenProfile }) {
 
           {open && (
             <div className="tl-account-menu">
+              {error && <p role="alert" className="tl-auth-error">{error}</p>}
               <div className="tl-account-email">{session.user.email}</div>
               {isAdmin && <span className="tl-admin-label">ПРАВА АДМИНИСТРАТОРА</span>}
               <button onClick={() => { setOpen(false); onOpenProfile?.(); }}>Открыть профиль</button>
@@ -356,7 +375,7 @@ export default function AuthPanel({ onSessionChange, onOpenProfile }) {
         </div>
       )}
 
-      {message && session && <span className="tl-auth-toast">{message}</span>}
+      {message && session && <span role="status" className="tl-auth-toast">{message}</span>}
     </div>
   );
 }

@@ -5,7 +5,7 @@ export function ItemImage(props) {
   return <ImageSources key={props.item?.id} {...props} />;
 }
 
-function ImageSources({ item, variant = 'icon', className = '' }) {
+function ImageSources({ item, preset, variant = 'icon', className = '' }) {
   const sources = variant === 'large'
     ? [
         item?.image512pxLink,
@@ -30,6 +30,10 @@ function ImageSources({ item, variant = 'icon', className = '' }) {
         item?.imageLink,
         item?.imageLinkFallback,
       ];
+  // Keep the preferred preset online. If its CDN fails, try the local base image immediately.
+  if (navigator.onLine && preset?.baseItem === item?.id) {
+    sources.unshift(variant === 'large' ? preset.image512pxLink : preset.iconLink);
+  }
   const available = [...new Set(sources.filter((url) => typeof url === 'string' && url.trim()))];
   const [sourceIndex, setSourceIndex] = useState(0);
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { root, encodeFilters, filterPoints, prepare, preferences, questState, styles, groups, progressLabels } from './model.js';
 import Icon from './Icon.jsx';
+import { loadQuests } from '../localQuests.js';
 import Stage from './Stage.jsx';
 import './atlas.css';
 
@@ -150,8 +151,8 @@ export default function Atlas({mode,setMode,sessionUser,context,route}) {
     const controller=new AbortController();
     const signal=controller.signal;
     Promise.all([read(root+mode+'-'+slug+'.json',signal).then(prepare),
-      read(import.meta.env.BASE_URL+'data/quests-'+mode+'.json',signal).catch(()=>null)])
-      .then(([map,quests])=>{if(!signal.aborted)setData({mode,map,tasks:quests?.tasks})})
+      loadQuests(mode).catch(()=>null)])
+      .then(([map,quests])=>{if(!signal.aborted)setData({mode,map,tasks:quests})})
       .catch(()=>{if(!signal.aborted)setError('Не удалось загрузить локальную карту.')});
     return ()=>controller.abort();
   },[slug,mode,valid,attempt]);

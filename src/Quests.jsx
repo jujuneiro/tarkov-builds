@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { loadQuests } from './localQuests.js';
 import { supabase } from './supabase';
 import QuestEditor from './QuestEditor';
 import QuestImport from './QuestImport';
@@ -92,10 +93,8 @@ export default function Quests({ mode, setMode, sessionUser, profile }) {
     async function loadQuestData() {
       try {
         let syncError = '';
-        const response = await fetch(`${DATA}quests-${mode}.json`);
-        if (!response.ok) throw new Error('Файлы заданий не найдены. Выполни node scripts/update-quests.mjs');
-        const baseData = await response.json();
-        const taskMap = new Map((baseData.tasks ?? []).map((task) => [task.id, task]));
+        const baseTasks = await loadQuests(mode);
+        const taskMap = new Map(baseTasks.map(task => [task.id, task]));
         const guideMap = {};
         if (supabase) {
           const { data: rows, error: databaseError } = await supabase.from('quests')
@@ -150,7 +149,7 @@ export default function Quests({ mode, setMode, sessionUser, profile }) {
       && statusOk;
   }), [tasks, completedSet, checks, query, trader, map, status]);
 
-  const selected = tasks.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
+  const selected = filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
   const mergedGuides = useMemo(() => ({ ...guides, quests: { ...(guides.quests ?? {}), ...databaseGuides } }), [guides, databaseGuides]);
   const selectedGuide = selected ? (mergedGuides.quests?.[selected.id] ?? {}) : {};
   const percent = tasks.length ? Math.round((completed.length / tasks.length) * 100) : 0;
@@ -193,7 +192,8 @@ export default function Quests({ mode, setMode, sessionUser, profile }) {
           document.querySelector('.quests-layout')?.scrollIntoView({ block: 'start' });
         }} />}
       {loading && <div className="quests-message">Загружаю задания...</div>}
-      {error && <div className="quests-message quests-error">{error}</div>}
+      {error && <div className="quests-message quests-error" role="alert">{error}{' '}
+        <button className="button button-ghost" onClick={() => { setLoading(true); setError(''); setReloadVersion(v => v + 1); }}>Повторить</button></div>}
       {warning && <div className="quests-message quests-sync-warning">{warning}</div>}
       {syncWarning && <div className="quests-message quests-sync-warning">{syncWarning}</div>}
 
@@ -262,6 +262,7 @@ export default function Quests({ mode, setMode, sessionUser, profile }) {
                   {isAdmin && <button className="quest-edit-button" onClick={() => { setEditingTask(selected); setEditorOpen(true); }}>РЕДАКТИРОВАТЬ</button>}
                   <button
                     className={`quest-complete-button ${selectedDone ? 'is-done' : ''} ${readyToFinish ? 'is-ready' : ''}`}
+                    disabled={!ready}
                     onClick={() => toggleQuest(selected.id)}
                   >
                     {selectedDone ? '✓ ВЫПОЛНЕНО' : readyToFinish ? 'ВСЕ ЦЕЛИ ГОТОВЫ · ЗАВЕРШИТЬ' : 'ОТМЕТИТЬ ВЫПОЛНЕННЫМ'}
@@ -368,7 +369,7 @@ export default function Quests({ mode, setMode, sessionUser, profile }) {
                 )}
               </>
             ) : (
-              <div className="quests-empty">Выбери задание из списка</div>
+              <div className="quests-empty">Измени поиск или сбрось фильтры.</div>
             )}
           </article>
         </div>

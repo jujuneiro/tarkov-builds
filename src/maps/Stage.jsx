@@ -31,7 +31,7 @@ function Plan({base,floor}) {
     return ()=>URL.revokeObjectURL(src);
   },[svg,base,floor]);
   return base.filename&&!error?<img ref={image} draggable="false" alt="" onError={()=>setError(true)}/>:
-    <span className="atlas-bg-hint">{error||!base.filename?'Координатная сетка':'Загрузка плана…'}</span>;
+    <span className="atlas-bg-hint">{error?'План недоступен. Показана сетка.':'Координатная сетка'}</span>;
 }
 
 function Details({map,items,style,close,go,expand}) {

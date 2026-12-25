@@ -341,10 +341,10 @@ button { color: inherit; }
 @media (max-width: 900px) {
   .generator-bar { grid-template-columns: 1fr; }
 }
-@media (max-width: 560px) {
+@media (max-width: 700px) {
   .generator-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }
@@ -535,7 +535,7 @@ button { color: inherit; }
 .generator-sbeu-group > .generator-button {
   width: 100%;
   min-height: 66px;
-  flex: 0 0 66px;
+  flex: 0 0 auto;
   box-sizing: border-box;
 }
 
@@ -558,6 +558,9 @@ button { color: inherit; }
 .generator-sbeu-group .generator-mode-option {
   flex: 1 1 0;
   min-width: 0;
+  white-space: normal;
+  min-height: 42px;
+  line-height: 1.25;
   padding-left: 5px;
   padding-right: 5px;
 }
@@ -723,3 +726,18 @@ button { color: inherit; }
  .topbar .brand-lockup{gap:7px}
 }
 @media(max-width:400px){.topbar .brand-name{font-size:12px;letter-spacing:.8px}.topbar .tl-auth-status{font-size:8px}}
+
+.page-state { margin: 32px auto; padding: 32px 16px; text-align:center; color:#e5edeb }
+.price-note { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 12px; padding:10px 14px; font-size:14px; line-height:1.55; color:#f1d1a4; border-left:3px solid #c59657; background:#211f1a }
+.price-note span { flex:1 1 260px }
+.price-note button { background:#14191a; padding:8px 12px; color:#ffda98; border:1px solid #88704d; cursor:pointer }
+
+@media (max-width: 760px) {
+  .generator-bar { grid-template-columns:minmax(0,1fr); gap:12px; margin-top:0 }
+  .generator-button { padding:10px; gap:9px }
+  .generator-button b,.generator-mode-option { overflow-wrap:anywhere }
+  .generator-intro small { display:none }
+  .generator-meta-group .meta-budget-field { padding-inline:0 }
+  .generator-actions .generator-mode-option { padding:4px; font-size:12px }
+  .generator-bar .purchase-mode button { padding:10px }
+}

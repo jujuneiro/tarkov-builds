@@ -16,6 +16,8 @@ import { replaceSlot, validateBuild } from './buildValidator.js';
 import { useEconomy } from './useEconomy';
 import BuildLibrary from './BuildLibrary.jsx';
 import { libraryKey, readBuildHash } from './buildLibrary.js';
+import { personalBuild } from './personalBuild.js';
+import ShoppingList from './ShoppingList.jsx';
 import './App.css';
 
 export default function App() {
@@ -135,11 +137,11 @@ export default function App() {
   const runMetaGenerator = () => {
     if (!weapon) return;
 
-    const budgetEnabled = metaBudgetMode === 'budget';
+    const budgetEnabled = metaBudgetMode !== 'none';
     const budget = Number(metaBudget);
 
     if (budgetEnabled && (!Number.isFinite(budget) || budget <= 0)) {
-      setGeneratorNotice('Укажи корректный бюджет обвеса в рублях.');
+      setGeneratorNotice('Укажи положительный бюджет в рублях.');
       return;
     }
 
@@ -150,6 +152,19 @@ export default function App() {
 
     if (budgetEnabled && !economyContext) {
       setGeneratorNotice('Подожди загрузки профиля и прогресса квестов.');
+      return;
+    }
+
+    if (metaBudgetMode === 'personal') {
+      const picked = personalBuild(weapon, modsById, {
+        mode: gameMode, budget, priority: metaMode, data: economyData, context: economyContext,
+      });
+      if (!picked.success) return setGeneratorNotice(picked.message);
+      setInstalled(picked.installed);
+      setOpenSlot('');
+      setGeneratorNotice('Комплект ' + gameMode.toUpperCase() + ' · ' +
+        picked.list.total.toLocaleString('ru-RU') + ' ₽ из ' + budget.toLocaleString('ru-RU') +
+        ' ₽ с оружием. Список покупок в характеристиках.');
       return;
     }
 
@@ -305,25 +320,32 @@ export default function App() {
         {[
           { value: 'none', label: 'Без бюджета' },
           { value: 'budget', label: 'По бюджету' },
+          { value: 'personal', label: 'По профилю' },
         ].map((option) => (
           <button
             key={option.value}
             type="button"
             className={`generator-mode-option ${metaBudgetMode === option.value ? 'active' : ''}`}
-            onClick={() => setMetaBudgetMode(option.value)}
+            onClick={() => { setMetaBudgetMode(option.value); setGeneratorNotice(''); }}
             aria-pressed={metaBudgetMode === option.value}
           >
             {option.label}
           </button>
         ))}
       </div>
-      {metaBudgetMode === 'budget' && (
+      {metaBudgetMode === 'personal' && <div className="purchase-mode">
+        {['pvp','pve'].map(m => <button key={m} aria-pressed={gameMode === m}
+          onClick={() => { setGameMode(m); setGeneratorNotice(''); }}>{m.toUpperCase()}</button>)}
+        <button onClick={() => setActivePage('profile')}>Настроить профиль</button>
+        <span>Только доступные предложения</span>
+      </div>}
+      {metaBudgetMode !== 'none' && (
         <label className="meta-budget-field">
-          <span className="generator-mode-caption">БЮДЖЕТ ОБВЕСА, ₽</span>
+          <span className="generator-mode-caption">{metaBudgetMode === 'personal' ? 'ОРУЖИЕ И ОБВЕС, ₽' : 'БЮДЖЕТ ОБВЕСА, ₽'}</span>
           <input
             type="number"
             min="1"
-            step="1000"
+            step="1"
             value={metaBudget}
             onChange={(event) => setMetaBudget(event.target.value)}
             placeholder="Например, 150000"
@@ -463,6 +485,8 @@ export default function App() {
                     </>
                   )}
                 </section>
+                {economyStatus === 'ready' && !economyData.offline &&
+                  <ShoppingList economy={buildEconomy} validation={validation} mode={gameMode} loadedAt={economyData.loadedAt} />}
                 <div className="installed-section"><div className="installed-heading"><span>УСТАНОВЛЕННЫЕ МОДУЛИ</span><span>{installedMods.length}</span></div>
                   {installedMods.length ? <ul className="installed-list">{installedMods.map((mod, i) => <li key={mod.id + ':' + i}><ItemImage item={mod} /><span className="installed-check">✓</span><span>{mod.name}</span></li>)}</ul> : <div className="no-mods">Пока нет установленных модулей</div>}
                 </div>

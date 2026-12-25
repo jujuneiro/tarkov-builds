@@ -1,0 +1,12 @@
+.shopping { padding: 14px; background: #10181a; border: 1px solid var(--line); margin-top: 14px; font-size: 13px; }
+.shopping-title, .shopping-total { display: flex; justify-content: space-between; color: var(--accent-bright); }
+.shopping ol { list-style: none; padding: 0; margin: 10px 0; }
+.shopping li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; border-bottom: 1px solid var(--line); padding: 9px 0; }
+.shopping span { overflow-wrap: anywhere; }
+.shopping li small { grid-column: 1 / -1; color: #b4c1c1; }
+.shopping p { margin: 10px 0 0; color: #a6b2b4; font-size: 12px; line-height: 1.5; }
+.shopping strong, .shopping-total b { font-variant-numeric: tabular-nums; }
+.purchase-mode { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.purchase-mode button { padding: 8px 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+.purchase-mode button[aria-pressed=true] { border-color: var(--accent); color: var(--accent-bright); }
+.purchase-mode span { color: #b2bfc1; }

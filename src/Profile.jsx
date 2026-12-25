@@ -147,6 +147,11 @@ export default function Profile({ sessionUser, mode, setMode }) {
             onChange={(event) => updateProfile('playerLevel', event.target.value)}
           />
         </label>
+        <label className="profile-note">
+          <input type="checkbox" checked={profile.fleaUnlocked === true}
+            onChange={event => updateProfile('fleaUnlocked', event.target.checked)} />
+          {' '}Покупки на барахолке открыты в {mode.toUpperCase()}
+        </label>
       </section>
 
       <section className="profile-panel">

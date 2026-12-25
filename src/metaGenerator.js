@@ -41,16 +41,18 @@ export function generateMetaBuild(weapon, modsById, {
     if (/bipod|сошк/.test(text)) return null;
 
     let price = 0;
+    let maxCount = Infinity;
     if (budget !== null) {
       const offer = getEconomy?.(id);
       if (offer?.status !== 'available' || !Number.isFinite(offer.price) || offer.price <= 0) {
         return null;
       }
       price = offer.price;
+      maxCount = offer.maxCount ?? Infinity;
     }
 
     const candidate = {
-      mod, price, score: scoreMod(mod, priority),
+      mod, price, maxCount, score: scoreMod(mod, priority),
       flashlight: /flashlight|weaponlight|tactical light|фонар|факел/.test(text),
     };
     candidates.set(id, candidate);
@@ -60,6 +62,9 @@ export function generateMetaBuild(weapon, modsById, {
   function add(plan, owner, slot, id) {
     const item = candidateFor(id);
     if (!item || (item.flashlight && plan.flashlight)) return null;
+    if (item.maxCount !== Infinity && plan.parts.filter(part => part.mod.id === id).length >= item.maxCount) {
+      return null;
+    }
     const spent = plan.spent + item.price;
     if (budget !== null && spent > budget) return null;
     if (plan.parts.some((part) => hasConflict(item.mod, part.mod))) return null;

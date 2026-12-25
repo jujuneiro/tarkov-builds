@@ -14,6 +14,7 @@ export const TRADERS = [
 
 const DEFAULT_PROFILE = {
   playerLevel: '',
+  fleaUnlocked: false,
   traders: Object.fromEntries(TRADERS.map((trader) => [trader.id, ''])),
   traderReputation: Object.fromEntries(TRADERS.map((trader) => [trader.id, ''])),
 };

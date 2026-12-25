@@ -23,6 +23,14 @@ try {
     });
     return route.abort();
   });
+  // Только синтетическая витрина для проверки интерфейса. В приложение цены не попадают.
+  const weapons = JSON.parse(await readFile('public/data/weapons.json', 'utf8'));
+  const mods = JSON.parse(await readFile('public/data/mods.json', 'utf8'));
+  const items = Object.fromEntries([...weapons, ...mods].map(({ id }) =>
+    [id, { lastLowPrice: 1000, minLevelForFlea: 1, lastOfferCount: 5, types: [] }]));
+  await context.route('https://json.tarkov.dev/**', route => route.fulfill({
+    json: { data: route.request().url().endsWith('/items') ? { items } : {} },
+  }));
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(6000);
@@ -59,6 +67,7 @@ try {
   await click('ПРОФИЛЬ');
   const level = page.locator('.profile-field input').first();
   await level.fill('25');
+  await page.getByRole('checkbox').check();
   await page.locator('.profile-save').click();
   await page.locator('.profile-mode-switch button').last().click();
   assert.equal(await level.inputValue(), '');
@@ -68,6 +77,17 @@ try {
   await page.locator('.quest-row').first().click();
   await click('КОНСТРУКТОР');
   assert.ok(await page.locator('.installed-list li').count() > 0);
+  await click('По профилю');
+  await page.locator('.meta-budget-field input').fill('3000');
+  await page.locator('.generator-meta').click();
+  await page.locator('.generator-notice').filter({ hasText: 'Комплект PVP' }).waitFor();
+  const total = await page.locator('.shopping-total b').textContent();
+  assert.ok(Number(total.replace(/\D/g, '')) <= 3000);
+  await page.locator('.purchase-mode').getByText('PVE').click();
+  await page.locator('.shopping-total').waitFor({state: 'detached'});
+  await page.locator('.purchase-mode').getByText('PVP').click();
+  await page.locator('.shopping-total').waitFor();
+  console.log('OK — персональный подбор, смена режима и список покупок');
   assert.deepEqual(errors, []);
   console.log('OK — Edge, META, раздельные профили PvP/PvE, квесты, возврат в конструктор');
 } finally {

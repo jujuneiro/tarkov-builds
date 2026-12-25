@@ -9,12 +9,14 @@ export function useEconomy(mode, userId, page) {
 
   useEffect(() => {
     let active = true;
-    loadEconomyData(mode).then((data) => {
+    const refresh = () => loadEconomyData(mode).then((data) => {
       if (active) setMarket({ mode, data, status: 'ready' });
     }).catch(() => {
       if (active) setMarket({ mode, data: null, status: 'error' });
     });
-    return () => { active = false; };
+    refresh();
+    const timer = window.setInterval(refresh, 305000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [mode]);
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 const toNumber = (value) => {
-  if (value === '' || value === null || value === undefined) return null;
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
@@ -31,7 +31,7 @@ function checkTraderOffer(offer, data, context) {
   const playerLevel = toNumber(profile.playerLevel);
   const requiredLevel = toNumber(offer.minTraderLevel);
 
-  if (requiredLevel === null || traderLevel === null) {
+  if (requiredLevel === null || !Number.isInteger(traderLevel) || traderLevel < 0 || traderLevel > 4) {
     return { status: 'unknown', reason: 'Не указан уровень торговца' };
   }
 
@@ -52,11 +52,17 @@ function checkTraderOffer(offer, data, context) {
 
   const requiredPlayerLevel = toNumber(levelData.requiredPlayerLevel);
   const requiredReputation = toNumber(levelData.requiredReputation);
+  if (requiredPlayerLevel === null || requiredReputation === null || Number(levelData.requiredCommerce) > 0) {
+    return { status: 'unknown', reason: 'Требования торговца подтверждены не полностью' };
+  }
+  if (!(offer.restockAmount > 0 && offer.buyLimit > 0)) {
+    return { status: 'unknown', reason: 'Нет подтверждённого остатка или лимита' };
+  }
   const failures = [];
   const unknowns = [];
 
   if (requiredPlayerLevel !== null) {
-    if (playerLevel === null) {
+    if (!Number.isInteger(playerLevel) || playerLevel < 1 || playerLevel > 79) {
       unknowns.push('Не указан уровень персонажа');
     } else if (playerLevel < requiredPlayerLevel) {
       failures.push(`Нужен ${requiredPlayerLevel} уровень персонажа`);
@@ -91,6 +97,12 @@ function checkTraderOffer(offer, data, context) {
 }
 
 function checkFlea(item, context) {
+  if (item.types?.includes('noFlea') || !(item.lastOfferCount > 0)) {
+    return { status: 'unavailable', reason: 'Продажа запрещена или нет предложений' };
+  }
+  if (context.profile?.data?.fleaUnlocked !== true) {
+    return { status: 'unknown', reason: 'Подтверди доступ к барахолке в профиле' };
+  }
   const requiredLevel = toNumber(item.minLevelForFlea);
 
   if (requiredLevel === null) {
@@ -103,7 +115,7 @@ function checkFlea(item, context) {
 
   const playerLevel = toNumber(context.profile.data?.playerLevel);
 
-  if (playerLevel === null) {
+  if (!Number.isInteger(playerLevel) || playerLevel < 1 || playerLevel > 79) {
     return { status: 'unknown', reason: 'Не указан уровень персонажа' };
   }
 
@@ -122,15 +134,19 @@ export function getItemEconomy(itemId, data, context) {
     source: 'trader',
     trader: data.traders?.[offer.trader]?.normalizedName ?? null,
     price: toNumber(offer.priceRUB),
+    originalPrice: toNumber(offer.price),
+    currency: offer.currency,
+    maxCount: Math.min(offer.restockAmount, offer.buyLimit),
     ...checkTraderOffer(offer, data, context),
-  })).filter((offer) => offer.price !== null);
+  })).filter((offer) => offer.price > 0);
 
   const sources = [];
 
-  if (fleaPrice !== null) {
+  if (fleaPrice > 0) {
     sources.push({
       source: 'flea',
       price: fleaPrice,
+      maxCount: property.lastOfferCount,
       ...checkFlea(property, context),
     });
   }
@@ -163,6 +179,9 @@ export function getItemEconomy(itemId, data, context) {
   return {
     itemId,
     price: selected?.price ?? null,
+    currency: selected?.currency ?? 'RUB',
+    originalPrice: selected?.originalPrice ?? selected?.price ?? null,
+    maxCount: selected?.maxCount ?? 0,
     source: selected?.source ?? null,
     trader: selected?.trader ?? null,
     status: selected?.status ?? 'unknown',

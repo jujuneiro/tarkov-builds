@@ -45,3 +45,4 @@ console.log(`Успешность: ${(passed / total * 100).toFixed(1)}%`);
 
 console.log('\nПервые 15 неудачных попыток:');
 console.log(failures.slice(0, 15));
+if (!total || failures.length) process.exitCode = 1;

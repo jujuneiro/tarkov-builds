@@ -1,12 +1,13 @@
 {
   "name": "tarkov-builds",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
+    "test": "node scripts/check-build-validator.mjs && node --test scripts/check-meta-generator.mjs scripts/*.test.mjs && node scripts/check-build-generator.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

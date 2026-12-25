@@ -144,7 +144,7 @@ try {
   if (process.argv.includes('--json')) throw new Error('пропуск основного API');
   data = await fromGraphQL();
   console.log('Данные получены из основного API');
-} catch (e) {
+} catch {
   console.log('Основной API не сработал, пробую запасную выгрузку JSON...');
   data = await fromJson();
   console.log('Данные получены из запасной JSON-выгрузки');

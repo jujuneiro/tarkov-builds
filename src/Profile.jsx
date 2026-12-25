@@ -2,50 +2,12 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import './Profile.css';
 
-const PROFILE_KEY = (mode) => `tactical-lab-player-profile-${mode}`;
-
-const TRADERS = [
-  { id: 'prapor', name: 'Прапор' },
-  { id: 'therapist', name: 'Терапевт' },
-  { id: 'fence', name: 'Скупщик' },
-  { id: 'skier', name: 'Лыжник' },
-  { id: 'peacekeeper', name: 'Миротворец' },
-  { id: 'mechanic', name: 'Механик' },
-  { id: 'ragman', name: 'Барахольщик' },
-  { id: 'jaeger', name: 'Егерь' },
-  { id: 'ref', name: 'Коллекционер' },
-];
-
-const DEFAULT_PROFILE = {
-  playerLevel: '',
-  traders: Object.fromEntries(TRADERS.map((trader) => [trader.id, ''])),
-  traderReputation: Object.fromEntries(TRADERS.map((trader) => [trader.id, ''])),
-};
-
-function normalizeProfile(saved) {
-  return {
-    ...DEFAULT_PROFILE,
-    ...saved,
-    traders: { ...DEFAULT_PROFILE.traders, ...(saved?.traders ?? {}) },
-    traderReputation: {
-      ...DEFAULT_PROFILE.traderReputation,
-      ...(saved?.traderReputation ?? {}),
-    },
-  };
-}
-
-function readGuestProfile(mode) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY(mode)));
-    return normalizeProfile(saved);
-  } catch {
-    return normalizeProfile(null);
-  }
-}
+import { TRADERS, PROFILE_KEY, profileFromRow, withProfile, readGuestProfile, normalizeProfile } from './playerProfile.js';
 
 export default function Profile({ sessionUser, mode, setMode }) {
-  const [profile, setProfile] = useState(() => readGuestProfile(mode));
-  const [loading, setLoading] = useState(false);
+  const [profile, setProfile] = useState(() => sessionUser?.id ? normalizeProfile() : readGuestProfile(mode));
+  const [loading, setLoading] = useState(Boolean(sessionUser?.id));
+  const [loadError, setLoadError] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -73,13 +35,10 @@ export default function Profile({ sessionUser, mode, setMode }) {
       if (!alive) return;
 
       if (error) {
+        setLoadError(true);
         setMessage(`Не удалось загрузить профиль: ${error.message}`);
       } else {
-        const settings = data?.settings ?? {};
-        const saved = settings.playerProfiles?.[mode]
-          ?? (data?.selected_mode === mode ? settings.playerProfile : null);
-
-        setProfile(normalizeProfile(saved));
+        setProfile(profileFromRow(data, mode));
       }
 
       setLoading(false);
@@ -121,25 +80,16 @@ export default function Profile({ sessionUser, mode, setMode }) {
       if (sessionUser?.id && supabase) {
         const { data: existing, error: readError } = await supabase
           .from('user_settings')
-          .select('settings')
+          .select('selected_mode, settings')
           .eq('user_id', sessionUser.id)
           .maybeSingle();
 
         if (readError) throw readError;
 
-        const settings = existing?.settings ?? {};
-        const playerProfiles = {
-          ...(settings.playerProfiles ?? {}),
-          [mode]: profile,
-        };
-
         const { error } = await supabase.from('user_settings').upsert({
           user_id: sessionUser.id,
           selected_mode: mode,
-          settings: {
-            ...settings,
-            playerProfiles,
-          },
+          settings: withProfile(existing, mode, profile),
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id' });
 
@@ -250,7 +200,7 @@ export default function Profile({ sessionUser, mode, setMode }) {
       </section>
 
       <div className="profile-save-row">
-        <button className="profile-save" onClick={saveProfile} disabled={loading}>
+        <button className="profile-save" onClick={saveProfile} disabled={loading || loadError}>
           {loading ? 'СОХРАНЕНИЕ…' : 'СОХРАНИТЬ ПРОФИЛЬ'}
         </button>
         {message && <span className="profile-message">{message}</span>}

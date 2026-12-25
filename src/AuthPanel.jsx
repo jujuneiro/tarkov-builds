@@ -50,7 +50,7 @@ export default function AuthPanel({ onSessionChange, onOpenProfile }) {
     let alive = true;
 
     async function checkRole() {
-      if (!session?.user) {
+      if (!session?.user?.id) {
         setIsAdmin(false);
         return;
       }

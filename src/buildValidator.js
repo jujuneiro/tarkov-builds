@@ -1,19 +1,16 @@
-﻿const getSlots = (item) => item?.properties?.slots || [];
+﻿export const getSlots = (item) => item?.properties?.slots || [];
 
-const getSlotKey = (path, slot) =>
+export const getSlotKey = (path, slot) =>
   `${path}/${slot.nameId || slot.id}`;
 
-const getConflictIds = (item) =>
-  new Set((item?.conflictingItems || []).map((entry) => entry.id));
-
-function hasConflict(first, second) {
+export function hasConflict(first, second) {
   return (
-    getConflictIds(first).has(second.id) ||
-    getConflictIds(second).has(first.id)
+    (first?.conflictingItems ?? []).some((entry) => entry.id === second.id) ||
+    (second?.conflictingItems ?? []).some((entry) => entry.id === first.id)
   );
 }
 
-function isPistolGripSlot(slot) {
+export function isPistolGripSlot(slot) {
   const text = `${slot.nameId || ''} ${slot.name || ''}`;
   return /pistol.?grip|пистолетн.*рукоят/i.test(text);
 }
@@ -120,10 +117,7 @@ export function validateBuild(weapon, installed = {}, modsById = new Map()) {
   }
 
   for (const mod of selectedMods) {
-    if (
-      getConflictIds(weapon).has(mod.id) ||
-      getConflictIds(mod).has(weapon.id)
-    ) {
+    if (hasConflict(mod, weapon)) {
       addCompatibilityError(`Модуль "${mod.name}" конфликтует с оружием.`);
     }
   }
@@ -150,4 +144,20 @@ export function validateBuild(weapon, installed = {}, modsById = new Map()) {
     usabilityErrors,
     installedCount: selectedMods.length,
   };
+}
+
+export function replaceSlot(installed, path, id) {
+  const next = Object.fromEntries(Object.entries(installed)
+    .filter(([key]) => key !== path && !key.startsWith(path + '/')));
+  if (id) next[path] = id;
+  return next;
+}
+
+export function compatibleOptions(weapon, installed, slot, path, modsById) {
+  const remaining = Object.values(replaceSlot(installed, path, null))
+    .map((id) => modsById.get(id)).filter(Boolean);
+  return (slot.filters?.allowedItems ?? [])
+    .map(({ id }) => modsById.get(id))
+    .filter((mod) => mod && !hasConflict(mod, weapon) &&
+      !remaining.some((other) => hasConflict(mod, other)));
 }

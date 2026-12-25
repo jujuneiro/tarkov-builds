@@ -1,24 +1,4 @@
-﻿import { validateBuild } from './buildValidator.js';
-
-const getSlots = (item) => item?.properties?.slots || [];
-
-const getSlotKey = (path, slot) =>
-  `${path}/${slot.nameId || slot.id}`;
-
-const getConflictIds = (item) =>
-  new Set((item?.conflictingItems || []).map((entry) => entry.id));
-
-function hasConflict(first, second) {
-  return (
-    getConflictIds(first).has(second.id) ||
-    getConflictIds(second).has(first.id)
-  );
-}
-
-function isPistolGripSlot(slot) {
-  const text = `${slot.nameId || ''} ${slot.name || ''}`;
-  return /pistol.?grip|пистолетн.*рукоят/i.test(text);
-}
+﻿import { getSlots, getSlotKey, hasConflict, isPistolGripSlot, validateBuild } from './buildValidator.js';
 
 function shuffle(items, random) {
   const result = [...items];
@@ -57,10 +37,9 @@ export function generateBuild(weapon, modsById, options = {}) {
   function buildAttempt(slotChance) {
     const installed = {};
     const selectedMods = [];
-    const weaponConflicts = getConflictIds(weapon);
 
     function canInstall(mod) {
-      if (!mod?.id || weaponConflicts.has(mod.id)) return false;
+      if (!mod?.id) return false;
       if (hasConflict(mod, weapon)) return false;
 
       return !selectedMods.some((selected) =>

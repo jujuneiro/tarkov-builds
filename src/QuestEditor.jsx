@@ -3,7 +3,6 @@ import { supabase } from './supabase';
 import './QuestEditor.css';
 
 const asList = (value) => Array.isArray(value) ? value : [];
-const splitLines = (value) => String(value ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
 const makeObjective = (index = 0) => ({ id: `objective-${index + 1}`, description: '', type: 'taskStatus', optional: false, maps: [], items: [] });
 const makeCard = () => ({ title: '', map: '', text: '', key: '', where: '' });
 

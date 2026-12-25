@@ -1,68 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { supabase } from './supabase';
 import QuestEditor from './QuestEditor';
 import QuestImport from './QuestImport';
 import './Quests.css';
 
+import { useQuestProgress } from './useQuestProgress';
+
 const DATA = `${import.meta.env.BASE_URL}data/`;
-const progressKey = (mode) => `tactical-lab-quests-guest-${mode}`;
-
-// Формат прогресса: { completed: [id квестов], checks: { 'квест:цель': true, 'квест:цель#2': true } }
-// Старый формат { completed: [...] } читается без потерь.
-function readProgress(mode) {
-  try {
-    const value = JSON.parse(localStorage.getItem(progressKey(mode)));
-    return { completed: value?.completed ?? [], checks: value?.checks ?? {} };
-  } catch {
-    return { completed: [], checks: {} };
-  }
-}
-
-function saveProgress(mode, value) {
-  try { localStorage.setItem(progressKey(mode), JSON.stringify(value)); } catch { /* хранилище недоступно */ }
-}
-
-// Подпись галочки зависит от типа цели
-const CHECK_LABELS = {
-  findItem: 'Нашёл',
-  findQuestItem: 'Нашёл',
-  giveItem: 'Передал',
-  giveQuestItem: 'Передал',
-  plantItem: 'Установил',
-  plantQuestItem: 'Установил',
-};
-const checkLabel = (objective) => CHECK_LABELS[objective.type] ?? 'Выполнено';
-
-const objectiveKey = (task, objective, index) => `${task.id}:${objective.id ?? index}`;
-const itemKey = (key, itemIndex) => `${key}#${itemIndex}`;
-
-function taskProgress(task, checks, questDone) {
-  const required = task.objectives
-    .map((objective, index) => ({ objective, index }))
-    .filter(({ objective }) => !objective.optional);
-  const total = required.length;
-  const done = questDone
-    ? total
-    : required.filter(({ objective, index }) => checks[objectiveKey(task, objective, index)]).length;
-  return { done, total };
-}
-
-function rewardLines(r) {
-  if (!r) return [];
-  const out = (r.items ?? []).map((x) => `${x.name}${x.count > 1 ? ` × ${x.count}` : ''}`);
-  (r.traderStanding ?? []).forEach((x) => out.push(`${x.trader}: ${x.standing > 0 ? '+' : ''}${x.standing} репутации`));
-  [
-    ['traderUnlock', 'Открытие торговца'],
-    ['offerUnlock', 'Открытие предмета'],
-    ['craftUnlock', 'Открытие крафта'],
-    ['achievement', 'Достижение'],
-    ['skillLevelReward', 'Навык'],
-  ].forEach(([key, title]) => { if (r[key]) out.push(`${title}: ${r[key]}`); });
-  return out;
-}
-
-// Подсказки лежат в public/data/quest-hints.json (см. файл-шаблон). Если файла нет — просто не показываются.
-const norm = (s) => String(s ?? '').toLowerCase().replace(/ё/g, 'е');
+import { taskProgress, rewardLines, checkLabel, objectiveKey, itemKey } from './questProgress.js';
 
 function questHint(task, hints) {
   return hints.quests?.[task.id] ?? hints.quests?.[task.name] ?? null;
@@ -87,7 +32,7 @@ export default function Quests({ mode, setMode, sessionUser }) {
   const [map, setMap] = useState('all');
   const [status, setStatus] = useState('all');
   const [selectedId, setSelectedId] = useState('');
-  const [progress, setProgress] = useState(() => readProgress('pvp'));
+  const { progress, warning, toggleQuest, toggleItem, toggleObjective } = useQuestProgress(mode, sessionUser);
   const [hints, setHints] = useState({});
   const [guides, setGuides] = useState({});
   const [databaseGuides, setDatabaseGuides] = useState({});
@@ -98,7 +43,7 @@ export default function Quests({ mode, setMode, sessionUser }) {
   const [editingTask, setEditingTask] = useState(null);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [syncWarning, setSyncWarning] = useState('');
-  const [loadedProgressKey, setLoadedProgressKey] = useState('');
+
 
 
   useEffect(() => {
@@ -143,56 +88,9 @@ export default function Quests({ mode, setMode, sessionUser }) {
 
   useEffect(() => {
     let alive = true;
-    const userId = sessionUser?.id ?? null;
-    const ownerKey = `${userId ?? 'guest'}:${mode}`;
-
-    setLoadedProgressKey('');
-    setProgress({ completed: [], checks: {} });
-    setSyncWarning('');
-    setQuery(''); setTrader('all'); setMap('all'); setStatus('all');
-
-    async function loadProgress() {
-      if (userId && supabase) {
-        const { data, error } = await supabase
-          .from('quest_progress')
-          .select('quest_id, completed, checks')
-          .eq('user_id', userId)
-          .eq('mode', mode);
-
-        if (!alive) return;
-        if (error) {
-          setSyncWarning(`Не удалось загрузить прогресс: ${error.message}`);
-          return;
-        }
-
-        const rows = data ?? [];
-        const completed = rows.filter((row) => row.completed).map((row) => row.quest_id);
-        const checks = rows.reduce((result, row) => {
-          Object.assign(result, row.checks ?? {});
-          return result;
-        }, {});
-
-        setProgress({ completed, checks });
-        setLoadedProgressKey(ownerKey);
-      } else {
-        if (!alive) return;
-        setProgress(readProgress(mode));
-        setLoadedProgressKey(ownerKey);
-      }
-    }
-
-    loadProgress();
-    return () => { alive = false; };
-  }, [mode, sessionUser?.id]);
-
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError('');
-    setSyncWarning('');
-    setDatabaseGuides({});
     async function loadQuestData() {
       try {
+        let syncError = '';
         const response = await fetch(`${DATA}quests-${mode}.json`);
         if (!response.ok) throw new Error('Файлы заданий не найдены. Выполни node scripts/update-quests.mjs');
         const baseData = await response.json();
@@ -202,7 +100,7 @@ export default function Quests({ mode, setMode, sessionUser }) {
           const { data: rows, error: databaseError } = await supabase.from('quests')
             .select('id, quest_data, guide_data, is_deleted').eq('mode', mode);
           if (databaseError) {
-            setSyncWarning('Облачная база квестов пока не подключена. Выполни SQL-скрипт этапа 2 в Supabase.');
+            syncError = 'Облачная база недоступна. Показаны локальные задания.';
           } else {
             (rows ?? []).forEach((row) => {
               if (row.is_deleted) taskMap.delete(row.id);
@@ -215,6 +113,8 @@ export default function Quests({ mode, setMode, sessionUser }) {
         }
         if (!alive) return;
         const nextTasks = [...taskMap.values()];
+        setError('');
+        setSyncWarning(syncError);
         setTasks(nextTasks);
         setDatabaseGuides(guideMap);
         setSelectedId((current) => nextTasks.some((task) => task.id === current) ? current : (nextTasks[0]?.id ?? ''));
@@ -254,85 +154,6 @@ export default function Quests({ mode, setMode, sessionUser }) {
   const selectedGuide = selected ? (mergedGuides.quests?.[selected.id] ?? {}) : {};
   const percent = tasks.length ? Math.round((completed.length / tasks.length) * 100) : 0;
 
-  function update(change, questId) {
-    const ownerKey = `${sessionUser?.id ?? 'guest'}:${mode}`;
-    if (loadedProgressKey !== ownerKey) return;
-
-    const next = change(progress);
-    setProgress(next);
-
-    if (!sessionUser?.id || !supabase) {
-      saveProgress(mode, next);
-      return;
-    }
-
-    const checks = Object.fromEntries(
-      Object.entries(next.checks).filter(([key]) => key.startsWith(`${questId}:`))
-    );
-    const completed = next.completed.includes(questId);
-
-    async function saveCloudProgress() {
-      let result;
-
-      if (!completed && Object.keys(checks).length === 0) {
-        result = await supabase.from('quest_progress').delete()
-          .eq('user_id', sessionUser.id)
-          .eq('mode', mode)
-          .eq('quest_id', questId);
-      } else {
-        result = await supabase.from('quest_progress').upsert({
-          user_id: sessionUser.id,
-          mode,
-          quest_id: questId,
-          completed,
-          checks,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id,mode,quest_id' });
-      }
-
-      if (result.error) {
-        setSyncWarning(`Не удалось сохранить прогресс: ${result.error.message}`);
-      }
-    }
-
-    saveCloudProgress();
-  }
-
-  function toggleQuest(id) {
-    update((current) => {
-      const next = current.completed.includes(id)
-        ? current.completed.filter((x) => x !== id)
-        : [...current.completed, id];
-      return { ...current, completed: next };
-    }, id);
-  }
-
-  // Галочка на всей цели (для целей со списком предметов — сразу на все предметы)
-  function toggleObjective(task, objective, index) {
-    update((current) => {
-      const key = objectiveKey(task, objective, index);
-      const value = !current.checks[key];
-      const nextChecks = { ...current.checks };
-      const set = (k) => { if (value) nextChecks[k] = true; else delete nextChecks[k]; };
-      set(key);
-      (objective.items ?? []).forEach((_, j) => set(itemKey(key, j)));
-      return { ...current, checks: nextChecks };
-    }, task.id);
-  }
-
-  // Галочка на одном предмете; цель считается выполненной, когда отмечены все предметы
-  function toggleItem(task, objective, index, itemIndex) {
-    update((current) => {
-      const key = objectiveKey(task, objective, index);
-      const k = itemKey(key, itemIndex);
-      const nextChecks = { ...current.checks };
-      if (nextChecks[k]) delete nextChecks[k]; else nextChecks[k] = true;
-      const all = (objective.items ?? []).every((_, j) => nextChecks[itemKey(key, j)]);
-      if (all) nextChecks[key] = true; else delete nextChecks[key];
-      return { ...current, checks: nextChecks };
-    }, task.id);
-  }
-
   const selectedDone = selected ? completedSet.has(selected.id) : false;
   const selectedProgress = selected ? taskProgress(selected, checks, selectedDone) : { done: 0, total: 0 };
   const readyToFinish = selected && !selectedDone && selectedProgress.total > 0 && selectedProgress.done === selectedProgress.total;
@@ -365,6 +186,7 @@ export default function Quests({ mode, setMode, sessionUser }) {
 
       {loading && <div className="quests-message">Загружаю задания...</div>}
       {error && <div className="quests-message quests-error">{error}</div>}
+      {warning && <div className="quests-message quests-sync-warning">{warning}</div>}
       {syncWarning && <div className="quests-message quests-sync-warning">{syncWarning}</div>}
 
       {!loading && !error && (

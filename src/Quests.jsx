@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import QuestEditor from './QuestEditor';
 import QuestImport from './QuestImport';
+import QuestPlanner from './QuestPlanner.jsx';
 import './Quests.css';
 
 import { useQuestProgress } from './useQuestProgress';
@@ -22,7 +23,7 @@ function GuideCard({ item }) {
   return <div className="quest-guide-card"><strong>{item.title}</strong>{item.map && <small>{item.map}</small>}{item.text && <p>{item.text}</p>}{item.key && <p><b>Ключ:</b> {item.key}</p>}{item.where && <p><b>Где найти:</b> {item.where}</p>}</div>;
 }
 
-export default function Quests({ mode, setMode, sessionUser }) {
+export default function Quests({ mode, setMode, sessionUser, profile }) {
 
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -32,7 +33,7 @@ export default function Quests({ mode, setMode, sessionUser }) {
   const [map, setMap] = useState('all');
   const [status, setStatus] = useState('all');
   const [selectedId, setSelectedId] = useState('');
-  const { progress, warning, toggleQuest, toggleItem, toggleObjective } = useQuestProgress(mode, sessionUser);
+  const { progress, ready, warning, toggleQuest, toggleItem, toggleObjective } = useQuestProgress(mode, sessionUser);
   const [hints, setHints] = useState({});
   const [guides, setGuides] = useState({});
   const [databaseGuides, setDatabaseGuides] = useState({});
@@ -184,6 +185,13 @@ export default function Quests({ mode, setMode, sessionUser }) {
         </div>
       </div>
 
+      {!loading && !error && ready && <QuestPlanner tasks={tasks} progress={progress}
+        profile={profile} owner={(sessionUser?.id ?? 'guest') + ':' + mode}
+        onSelect={id => {
+          setSelectedId(id);
+          setQuery(''); setMap('all'); setTrader('all'); setStatus('all');
+          document.querySelector('.quests-layout')?.scrollIntoView({ block: 'start' });
+        }} />}
       {loading && <div className="quests-message">Загружаю задания...</div>}
       {error && <div className="quests-message quests-error">{error}</div>}
       {warning && <div className="quests-message quests-sync-warning">{warning}</div>}
@@ -301,7 +309,7 @@ export default function Quests({ mode, setMode, sessionUser }) {
                             <p>{o.description}</p>
                             {o.optional && <small>Дополнительная цель</small>}
                             {items.length === 1 && (
-                              <small>{items[0].name} × {items[0].count}{items[0].foundInRaid ? ' · найденный в рейде' : ''}</small>
+                              <small>{items[0].name} × {items[0].count ?? '—'}{items[0].examples ? ' · Варианты: ' + items[0].examples.join(', ') + '…' : ''}{items[0].foundInRaid ? ' · найденный в рейде' : ''}</small>
                             )}
                             {items.length > 1 && (
                               <ul className="objective-items">

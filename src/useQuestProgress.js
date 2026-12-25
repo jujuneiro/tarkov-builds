@@ -126,5 +126,5 @@ export function useQuestProgress(mode, sessionUser) {
     }, task.id);
   }
 
-  return { progress, warning, toggleQuest, toggleItem, toggleObjective };
+  return { progress, ready: Boolean(loadedProgressKey), warning, toggleQuest, toggleItem, toggleObjective };
 }

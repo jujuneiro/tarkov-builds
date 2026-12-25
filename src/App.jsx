@@ -500,7 +500,7 @@ export default function App() {
         </div>
         <footer className="app-footer"><span>TACTICAL LAB <b>•</b> v{packageJson.version} <b>•</b> НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ESCAPE FROM TARKOV</span><span>ДАННЫЕ: TARKOV.DEV</span></footer>
           </>
-        ) : activePage === 'quests' ? <Quests key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : activePage === 'profile' ? <Profile key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : null}</main>
+        ) : activePage === 'quests' ? <Quests profile={economyContext?.profile?.data} key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : activePage === 'profile' ? <Profile key={playerKey} mode={gameMode} setMode={setGameMode} sessionUser={sessionUser} /> : null}</main>
     </div>
   );
 }

@@ -210,3 +210,12 @@ Git:
 Строгий линтер, 24 теста, валидатор 9/9, СБЭУ 1 630/1 630, две сборки Vite и Edge прошли. На снимках Tarkov.dev за 25.12.2026 при тестовом профиле уровня 42 и лимите 200 000 ₽ проверено 978 вариантов. Выдано 378 PvP и 402 PvE, 198 отклонено. У всех выданных сумма совпадает и не превышает лимит. Изменения БД не требуются.
 
 Файлы — `src/playerProfile.js`, `src/Profile.jsx`, `src/economy.js`, `src/metaGenerator.js`, `src/personalBuild.js`, `src/ShoppingList.jsx`, `src/ShoppingList.css`, `src/App.jsx`, `src/useEconomy.js`, `scripts/personal.test.mjs`, `scripts/check-ui.mjs`.
+
+
+## 2026-12-25 · 0.5.0 · Планировщик заданий и сводный список предметов
+
+Планировщик группирует незавершённые задания по условиям, уровню и прогрессу. Следующие задания зависят от доступных. Диалоги, фракция, таймеры и особые условия требуют проверки в игре. Добавлен список предметов с количествами и отметками в браузере. Исправлена обработка строковых идентификаторов, альтернатив и предметов из tasks.questItems. Данные json.tarkov.dev сверены 25.12.2026. Облачные задания без разметки условий требуют ручной проверки.
+
+30 тестов, валидатор 9/9, 1 630 генераций СБЭУ, строгий линтер, два варианта сборки Vite и проверка Edge прошли. Количества в 867 целях PvP и 849 целях PvE совпали с исходными данными. Не выполнялись изменения на сервере и публикация.
+
+Файлы — `public/data/quests-pve.json`, `public/data/quests-pvp.json`, `scripts/check-ui.mjs`, `scripts/update-quests.mjs`, `scripts/quest-data.mjs`, `scripts/questPlanner.test.mjs`, `src/App.jsx`, `src/Quests.jsx`, `src/useQuestProgress.js`, `src/QuestPlanner.jsx`, `src/QuestPlanner.css`, `src/questPlanner.js`.

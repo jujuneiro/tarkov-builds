@@ -14,6 +14,8 @@ import packageJson from '../package.json';
 import { ItemImage, Metric, SlotList } from './BuilderParts';
 import { replaceSlot, validateBuild } from './buildValidator.js';
 import { useEconomy } from './useEconomy';
+import BuildLibrary from './BuildLibrary.jsx';
+import { libraryKey, readBuildHash } from './buildLibrary.js';
 import './App.css';
 
 export default function App() {
@@ -59,6 +61,28 @@ export default function App() {
   }, []);
 
   const modsById = useMemo(() => new Map(mods.map((mod) => [mod.id, mod])), [mods]);
+  const openSnapshot = useCallback((snapshot) => {
+    setActivePage('builder');
+    setSelected(snapshot.weaponId);
+    setInstalled(snapshot.installed);
+    setOpenSlot('');
+    setSearch('');
+    setGeneratorNotice('');
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    function openLink() {
+      const snapshot = readBuildHash(window.location.hash, weapons, modsById);
+      if (snapshot === undefined) return;
+      if (snapshot) openSnapshot(snapshot);
+      else setGeneratorNotice('Ссылка повреждена или сборка несовместима с базой.');
+    }
+    window.addEventListener('hashchange', openLink);
+    openLink();
+    return () => window.removeEventListener('hashchange', openLink);
+  }, [status, weapons, modsById, openSnapshot]);
+
   const installedMods = useMemo(
     () => Object.values(installed).map((id) => modsById.get(id)).filter(Boolean),
     [installed, modsById],
@@ -365,6 +389,8 @@ export default function App() {
           {generatorNotice && <div className="generator-notice">{generatorNotice}</div>}
         </section>
 
+        <BuildLibrary key={playerKey} storageKey={libraryKey(sessionUser?.id, gameMode)} mode={gameMode}
+          weapons={weapons} modsById={modsById} weapon={weapon} installed={installed} onOpen={openSnapshot} />
         <div className="builder-grid">
           <aside className="panel weapon-panel">
             <div className="panel-heading"><div><span className="section-index">01</span><h2>Выбор оружия</h2></div><span className="panel-kicker">АРСЕНАЛ</span></div>

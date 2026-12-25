@@ -192,3 +192,12 @@ Git:
 Линтер прошёл без предупреждений. Проверены 18 тестов, 9 проверок валидатора, 978 сочетаний META и 1 630 сборок СБЭУ. Vite собрал варианты с клиентом Supabase и без него. Проверен интерфейс в Edge. Сверены метаданные Supabase. Локальные проверки RLS на PGlite прошли с откатом. SQL не применялся в рабочей базе. GitHub Actions не запускался.
 
 Файлы — `.github/workflows/deploy.yml`, `.oxlintrc.json`, `docs/DATABASE.md`, `fetch-data.mjs`, `scripts/check-build-generator.mjs`, `src/App.jsx`, `src/AuthPanel.jsx`, `src/Profile.jsx`, `src/QuestEditor.jsx`, `src/Quests.jsx`, `src/buildGenerator.js`, `src/buildValidator.js`, `src/economy.js`, `scripts/check-meta-generator.mjs`, `scripts/check-rls.mjs`, `scripts/core.test.mjs`, `scripts/check-ui.mjs`, `sql/inspect-access.sql`, `sql/proposed-access.sql`, `src/BuilderParts.jsx`, `src/market.js`, `src/metaGenerator.js`, `src/playerContext.js`, `src/playerProfile.js`, `src/questProgress.js`, `src/useEconomy.js`, `src/useQuestProgress.js`.
+
+
+## 2026-12-25 · 0.3.0 · Библиотека сборок и гостевые ссылки
+
+Библиотека в localStorage разделена по аккаунту и режиму. Поддерживает сохранение, открытие, переименование, избранное и удаление с подтверждением. Ссылка #build содержит только версию формата, оружие и модули. Перед открытием проверяется совместимость с текущей базой. Облачной синхронизации библиотеки нет.
+
+Пройдены 20 тестов, 9 проверок валидатора, 1 630 генераций СБЭУ, строгий линтер и обе сборки Vite. В Edge проверены сохранение, переименование, избранное после перезагрузки, удаление и открытие ссылки без сохранённой записи. Обновлять SQL не нужно.
+
+Файлы — `src/buildLibrary.js`, `src/BuildLibrary.jsx`, `src/BuildLibrary.css`, `src/App.jsx`, `scripts/library.test.mjs`, `scripts/check-ui.mjs`.

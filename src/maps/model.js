@@ -37,7 +37,7 @@ export function preferences(map, values, style) {
   if(!on.length&&!v.has('layers'))on.push(...map.layers.map(l=>l.id));
   const floor=Number(v.get('floor')??0);
   const selected=v.get('style')??style;
-  return {on, hidden:v.get('hidden')==='1', style:Object.hasOwn(styles,selected)?selected:'c',
+  return {on, hidden:v.get('hidden')==='1', scheme:v.get('base')==='scheme', style:Object.hasOwn(styles,selected)?selected:'c',
     floor:Number.isInteger(floor)&&floor>=0&&floor<=map.base.floors.length?floor:0,
     q:(v.get('q')??'').slice(0,100), progress:Object.hasOwn(progressLabels,v.get('progress'))?v.get('progress'):'all',
     quest:map.quests.some(([id])=>id===v.get('quest'))?v.get('quest'):''};
@@ -48,6 +48,7 @@ export function encodeFilters(map,mode,prefs) {
   const layers=map.layers.filter(l=>active.has(l.id)).map(l=>l.id).join(',');
   const params=new URLSearchParams({map:map.slug,mode,style,floor,q,progress,quest,layers});
   if(prefs.hidden)params.set('hidden','1');
+  if(prefs.scheme)params.set('base','scheme');
   return params.toString();
 }
 export function questState(tasks, context) {

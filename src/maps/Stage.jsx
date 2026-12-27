@@ -34,7 +34,7 @@ export default function Stage({map,prefs,points,go,plan,onError}) {
   const [picked,store]=useState(null);
   const choice=picked?.points===points?picked.items:null;
   function select(items){store(items?{points,items}:null)}
-  const {ref,view,w,h,dragging,skip,limit,fit,zoom,reset,fitAll}=useCamera(base.ratio,points);
+  const {ref,view,w,h,dragging,skip,limit,fit,zoom,reset,fitAll}=useCamera(base,points);
   const visible=useMemo(()=>cluster(points,view,w,h,44),[points,view,w,h]);
   const polygons=useMemo(()=>points.filter(p=>p.shape&&(p.layer.group==='Опасности'||choice?.includes(p))).map(p=>
     <polygon key={p.i} vectorEffect="non-scaling-stroke" points={p.shape.map(([x,z])=>toWorld(base,x,z).join(',')).join(' ')}/>),[points,choice,base]);

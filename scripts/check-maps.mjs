@@ -9,7 +9,10 @@ const browser=await chromium.launch({channel:process.env.TEST_BROWSER??'msedge',
 const shot=async (p,tag)=>{if(process.env.TL_SHOTS)await p.screenshot({path:'.tactical-tools.local/'+process.env.TL_SHOTS+'-'+tag+'.png'})};
 const loaded=async p=>{
  await p.locator('.atlas-stage').waitFor();
- await p.waitForFunction(()=>document.querySelector('.atlas-pin .atlas-icon use')?.getBBox().width>0);
+ await p.waitForFunction(()=>{
+   const icon=document.querySelector('.atlas-pin .atlas-icon use');
+   return icon?icon.getBBox().width>0:Number(document.querySelector('.atlas-pin.combined b')?.textContent)>1;
+ });
 };
 async function assertSvg(page,group){
   await page.waitForFunction(id=>{
@@ -29,17 +32,32 @@ async function assertTiles(page,pattern){
     return els.length>0&&els.every(i=>i.src.startsWith(prefix)&&i.complete&&i.naturalWidth>0&&i.dataset.ready==='yes');
   },pattern.split('{z}')[0],{timeout:23000});
   assert.equal(await page.locator('.atlas-vector').count(),0);
+  const outside=await page.locator('.atlas-tiles').evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    const stage=el.closest('.atlas-stage').getBoundingClientRect();
+    return rect.left<stage.left-1||rect.top<stage.top-1||rect.right>stage.right+1||rect.bottom>stage.bottom+1;
+  });
+  assert.equal(outside,false,'initial camera must fit the entire floor');
 }
 let current,currentFloor='';
 const liveTiles=published||process.env.TL_MAP_TILES==='1';
+const allowTiles=async p=>{
+ if(liveTiles&&!published)await p.route(/^https:\/\/(assets|maps)\.tarkov\.dev\/(maps|icebreaker|terminal)\//,r=>r.request().method()==='GET'?r.continue():r.abort());
+};
+const reserve=JSON.parse(await readFile('public/maps/atlas/pvp-reserve.json','utf8')).base;
+const assertReserve=async (p,i=0)=>{
+ const layer=reserve.floors[i-1];
+ if(liveTiles)await assertTiles(p,layer?.tiles??reserve.tiles.ground);
+ else await assertSvg(p,layer?.svg??reserve.ground);
+};
 try{
  const {page:p,errors}=await openPage(browser,{viewport:{width:1440,height:900}});
  current=p;
  if(liveTiles)p.on('response',r=>{if(r.status()>=400&&r.url().includes('tarkov.dev/'))console.log(r.status(),new URL(r.url()).pathname)});
- if(liveTiles&&!published)await p.route(/^https:\/\/(assets|maps)\.tarkov\.dev\/(maps\/|icebreaker\/)/,r=>r.request().method()==='GET'?r.continue():r.abort());
+ await allowTiles(p);
  await p.goto(origin,{waitUntil:'domcontentloaded'});await p.getByRole('button',{name:'КАРТЫ',exact:true}).click();
  await loaded(p);
- await p.waitForFunction(()=>document.querySelector('.atlas-base img')?.naturalWidth>0);
+ await assertReserve(p);
  const panel=p.locator('.atlas-rail');
  await panel.locator('.atlas-tools').getByText('Всё',{exact:true}).click();
  await p.waitForFunction(()=>document.querySelector('.atlas-toggle')?.textContent.includes('686'));
@@ -48,11 +66,29 @@ try{
    await p.waitForFunction(v=>document.querySelector('.atlas-row use')?.getAttribute('href')?.includes('tl-'+v+'-')&&document.querySelector('.atlas-row use').getBBox().width>0,text.toLowerCase());
  }
  await shot(p,'all');
+ const switcher=p.getByRole('group',{name:'Подложка карты'});
+ const scheme=switcher.getByText('Схема',{exact:true});
+ const satellite=switcher.getByText('Спутник',{exact:true});
+ assert.equal(await (liveTiles?satellite:scheme).getAttribute('aria-pressed'),'true');
+ await scheme.click();
+ await p.waitForFunction(()=>location.hash.includes('base=scheme'));
  await assertSvg(p,'Ground_Level');
  await p.getByLabel('Скрыть все метки').click();
  await p.waitForFunction(()=>location.hash.includes('hidden=1'));
  await p.reload();await assertSvg(p,'Ground_Level');
  assert.equal(await p.locator('.atlas-pin,.atlas-base polygon,.atlas-none').count(),0);
+ assert.ok(p.url().includes('base=scheme'));
+ await p.getByLabel('Этаж').selectOption('1');
+ if(liveTiles)await assertReserve(p,1);
+ else await p.getByText(/План недоступен/).waitFor();
+ assert.equal(await switcher.count(),0);
+ await p.getByLabel('Этаж').selectOption('0');
+ await assertSvg(p,'Ground_Level');
+ assert.equal(await scheme.getAttribute('aria-pressed'),'true');
+ await satellite.click();
+ await p.waitForFunction(()=>!location.hash.includes('base=scheme'));
+ await assertReserve(p);
+ if(!liveTiles)await p.getByText(/Спутник недоступен/).waitFor();
  await p.getByLabel('Показать метки').click();
  await p.waitForFunction(()=>document.querySelector('.atlas-toggle')?.textContent==='Слои · 686');
  const group=p.locator('.combined').first();
@@ -64,6 +100,11 @@ try{
  await pin.hover();await p.locator('.atlas-tip:visible').waitFor();await pin.click();
  await p.getByText(/Карта минных полей/).first().waitFor();
  await shot(p,'detail');
+ const position=await pin.boundingBox();
+ await scheme.click();await assertSvg(p,'Ground_Level');
+ assert.deepEqual(await pin.boundingBox(),position);
+ await p.locator('.atlas-detail').waitFor();
+ await satellite.click();await assertReserve(p);
  await p.getByLabel('Поиск по карте').fill('');
  await p.getByLabel('Этаж').selectOption({label:'Бункеры'});
  await p.getByLabel('Мой прогресс').selectOption('pending');
@@ -71,7 +112,7 @@ try{
  const link=p.url();assert.ok(link.includes('#map=reserve')&&link.includes('progress=pending'));
  await p.click('.atlas-share');
  await p.goto(origin+'#build=bad');
- await p.goto(link);await p.reload();await assertSvg(p,'Bunkers');
+ await p.goto(link);await p.reload();await assertReserve(p,5);
  assert.equal(p.url(),link);
  assert.equal(await p.getByLabel('Мой прогресс').inputValue(),'pending');
  assert.ok(await p.getByLabel('Квест',{exact:true}).inputValue());
@@ -88,11 +129,17 @@ try{
  console.log('Reserve style, filters, details, quests, groups, zoom, drag, share and modes OK');
  const {page:m,errors:touchErrors}=await openPage(browser,{viewport:{width:360,height:780},hasTouch:true,isMobile:true});
  current=m;
+ await allowTiles(m);
  await m.goto(origin+'#map=reserve&mode=pve&style=b&layers=ex-pmc');
- await loaded(m);
+ await loaded(m);await assertReserve(m);
+ await shot(m,'mobile-exits');
  await m.locator('.atlas-pin').first().tap();await m.locator('.atlas-detail').waitFor();await shot(m,'phone');
  await m.tap('.atlas-close');await m.tap('.atlas-toggle');await shot(m,'filters');
  assert.ok(await m.locator('.atlas-row').count()>=34);
+ await m.getByRole('button',{name:'Схема',exact:true}).tap();
+ await assertSvg(m,'Ground_Level');
+ await m.getByRole('button',{name:'Спутник',exact:true}).tap();
+ await assertReserve(m);
  await m.locator('.atlas-tools').getByText('Ничего',{exact:true}).tap();
  await m.tap('.atlas-done');
  assert.equal(await m.locator('.atlas-pin,.atlas-base polygon,.atlas-none').count(),0);
@@ -128,8 +175,9 @@ try{
     const layer=map.base.floors[i-1];
     const group=i===0?map.base.ground:layer.svg;
     const pattern=i===0?map.base.tiles?.ground:layer.tiles;
-    if(group)await assertSvg(p,group);
-    else if(pattern&&liveTiles)await assertTiles(p,pattern);
+    assert.equal(await switcher.count(),pattern&&group?1:0);
+    if(pattern&&liveTiles)await assertTiles(p,pattern);
+    else if(group)await assertSvg(p,group);
     else if(pattern&&map.base.schematic){
       await assertSvg(p,map.base.schematic.groups[i]);
       assert.equal(await p.locator('.atlas-pin').count(),0);
@@ -138,7 +186,14 @@ try{
     else await p.getByText(/Нет проверенной подложки/).waitFor();
     const count=map.points.filter(pt=>pt.floor===i).length;
     await p.waitForFunction(n=>document.querySelector('.atlas-toggle').textContent==='Слои · '+n,count);
-    if(mode==='pvp'&&['reserve','factory','the-lab','icebreaker','the-labyrinth'].includes(slug)){
+    if(mode==='pvp'&&(i===0||['reserve','factory','the-lab'].includes(slug))){
+      if(i===0&&liveTiles&&['factory','customs','reserve'].includes(slug)){
+        await panel.locator('.atlas-tools').getByText('Ничего',{exact:true}).click();
+        await panel.locator('.atlas-row').filter({hasText:'Выход ЧВК'}).locator('input').first().check();
+        await p.locator('.atlas-pin').first().waitFor();
+        await shot(p,slug+'-exits');
+        await panel.locator('.atlas-tools').getByText('Всё',{exact:true}).click();
+      }
       if(slug==='the-lab'&&i===0&&liveTiles){
         await p.getByLabel('Поиск по карте').fill('Парковка');
         await p.locator('.atlas-pin[data-layer="ex-pmc"]').first().waitFor();
@@ -149,6 +204,11 @@ try{
       assert.equal(await p.locator('.atlas-pin,.atlas-base polygon,.atlas-detail,.atlas-none').count(),0);
       if(slug!=='icebreaker'||i===0)await shot(p,slug+'-'+i);
       await p.locator('.atlas-eye').click();
+    }
+    if(group&&pattern&&liveTiles){
+      await scheme.click();await assertSvg(p,group);
+      assert.equal(await p.locator('.atlas-tiles').count(),0);
+      await satellite.click();await assertTiles(p,pattern);
     }
     if(count){
       await p.getByLabel('Вписать точки').click();

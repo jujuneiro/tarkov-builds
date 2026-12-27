@@ -1,14 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, bounds, zoomAt } from './model.js';
+import { tileFrame } from './tiles.js';
 
-export default function useCamera(ratio, points) {
+export default function useCamera(base, points) {
+  const {ratio}=base;
   const ref=useRef(null);
   const [size,setSize]=useState({w:0,h:0});
   const [camera,setCamera]=useState(null);
   const [dragging,setDragging]=useState(false);
   const {w,h}=size;
-  const initial=Math.max(1,Math.min(w-24,(h-30)/ratio));
-  const view=useMemo(()=>camera??{x:.5,y:ratio/2,s:initial},[camera,ratio,initial]);
+  // Frame both plans identically, including the outer edges of larger satellite images.
+  const home=useMemo(()=>{
+    const frame=base.tiles?.bounds?tileFrame(base,1):{left:0,top:0,width:1,height:ratio};
+    const left=Math.min(0,frame.left),top=Math.min(0,frame.top);
+    const right=Math.max(1,frame.left+frame.width),bottom=Math.max(ratio,frame.top+frame.height);
+    const s=Math.max(1,Math.min((w-24)/(right-left),(h-30)/(bottom-top)));
+    return {x:(left+right)/2,y:(top+bottom)/2,s};
+  },[base,ratio,w,h]);
+  const initial=home.s;
+  const view=camera??home;
   const limit=initial*70;
   const latest=useRef(view);
   const skip=useRef(false);

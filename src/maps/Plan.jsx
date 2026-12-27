@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { root } from './model.js';
-import { visibleTiles } from './tiles.js';
+import { tileFrame, visibleTiles } from './tiles.js';
 
 const art=new Map();
 function readPlan(file) {
@@ -56,7 +56,7 @@ function Vector({file,group,onError}) {
     <span className="atlas-bg-hint">Загрузка плана…</span>;
 }
 
-function TileSet({tiles,onError}) {
+function TileSet({tiles,frame,onError}) {
   const container=useRef(null);
   const key=tiles.map(t=>t.url).join('|');
   useEffect(()=>{
@@ -73,7 +73,7 @@ function TileSet({tiles,onError}) {
     },14000);
     return ()=>clearTimeout(deadline);
   },[key,onError]);
-  return <div className="atlas-tiles" ref={container} aria-hidden="true">
+  return <div className="atlas-tiles" style={frame} ref={container} aria-hidden="true">
     {tiles.map(({url,style})=><img key={url} alt="" draggable="false" style={style}
       src={url} referrerPolicy="no-referrer" onLoad={e=>{e.currentTarget.dataset.ready='yes'}} onError={onError}/>)}
   </div>;
@@ -81,6 +81,7 @@ function TileSet({tiles,onError}) {
 export default function Plan({base,plan,view,w,h,onError}) {
   if(plan.file)return <Vector key={plan.group} {...plan} onError={onError}/>;
   if(!plan.tiles)return null;
-  const tiles=visibleTiles(base,plan.tiles,view,w,h);
-  return <TileSet tiles={tiles} onError={onError}/>;
+  const frame=tileFrame(base,view.s);
+  const tiles=visibleTiles(base,plan.tiles,view,w,h,frame);
+  return <TileSet tiles={tiles} frame={frame} onError={onError}/>;
 }

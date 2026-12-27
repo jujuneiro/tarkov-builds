@@ -70,17 +70,20 @@ async function background(map) {
   const settings=config.flatMap(c=>c.maps).find(c=>c?.projection==='interactive'&&
     (c.key===map.normalizedName||c.altMaps?.includes(map.normalizedName)));
   const floors=(settings?.layers??[]).filter(l=>l.extents?.length).map(l=>({
-    name:floorNames[l.name]??l.name.replace(/^(\d+)\w* Floor$/,'Этаж $1'),extents:l.extents,svg:l.svgLayer,tiles:l.svgLayer?undefined:tilePath(l.tilePath),
+    name:floorNames[l.name]??l.name.replace(/^(\d+)\w* Floor$/,'Этаж $1'),extents:l.extents,svg:l.svgLayer,tiles:tilePath(l.tilePath),
   }));
   const rotation=settings?.coordinateRotation??180;
   if (![90,180,270].includes(rotation)) throw Error('Неподдерживаемый поворот');
   const bounds=settings?.svgBounds??settings?.bounds;
   const base={bounds,rotation,floors};
   const filename=settings?.svgPath?.split('/').pop();
-  if(settings && (!filename || floors.some(l=>l.tiles))) {
+  if(settings?.tilePath || floors.some(l=>l.tiles)) {
     const {tileSize=256,minZoom,maxZoom,transform}=settings;
-    if(!bounds||transform?.length!==4||!transform.every(Number.isFinite))throw Error(map.normalizedName);
-    base.tiles={tileSize,minZoom,maxZoom,transform,ground:filename?undefined:tilePath(settings.tilePath)};
+    if(!bounds||transform?.length!==4||!transform.every(Number.isFinite)||
+       !(tileSize>0)||!Number.isInteger(minZoom)||!Number.isInteger(maxZoom)||minZoom>maxZoom)throw Error(map.normalizedName);
+    base.tiles={tileSize,minZoom,maxZoom,transform,ground:tilePath(settings.tilePath)};
+    // Keep separate extents when the local drawing and the satellite do not cover the same area.
+    if(settings.svgBounds)base.tiles.bounds=settings.bounds;
     if(!filename)base.author=settings.author;
     if(settings.key==='icebreaker')base.groundName='Лазарет (0)';
     if(settings.key==='the-lab'){

@@ -3,7 +3,7 @@ import { root, encodeFilters, filterPoints, prepare, preferences, questState, st
 import Icon from './Icon.jsx';
 import { loadQuests } from '../localQuests.js';
 import Stage from './Stage.jsx';
-import { floorPlan } from './tiles.js';
+import { floorPlans } from './tiles.js';
 import './atlas.css';
 
 const get = key => {try{return localStorage.getItem(key)}catch{return null}};
@@ -14,7 +14,7 @@ const read = async (url,signal) => {
   return res.json();
 };
 
-function Layers({prefs,map,update,counts,progress,close}) {
+function Layers({prefs,map,update,counts,progress,close,background}) {
   function set(ids,show) {
     const next=new Set(prefs.on);
     for (const id of ids) if(show)next.add(id);else next.delete(id);
@@ -32,6 +32,7 @@ function Layers({prefs,map,update,counts,progress,close}) {
   const choices=map.layers.filter(l=>!prefs.q||counts.has(l.id));
   return <aside className="atlas-rail">
     <div className="atlas-tools">
+      {background}
       <div><strong>Слои · {prefs.on.length}</strong>{bulk(map.layers)}</div>
       <input type="search" maxLength={100} placeholder="Метка, ключ, предмет или квест"
         aria-label="Поиск по карте" value={prefs.q} onChange={e=>update({q:e.target.value})}/>
@@ -69,29 +70,39 @@ function Board({map,mode,scope,params,context,tasks,go,catalog}) {
   const [open,show]=useState(()=>window.innerWidth>850);
   const [link,message]=useState('');
   const progress=useMemo(()=>questState(tasks,context),[tasks,context]);
-  const {points,counts}=useMemo(()=>filterPoints(map,prefs,progress),[map,prefs,progress]);
+  const {on,hidden:hidePoints,q,floor,quest,progress:questFilter}=prefs;
+  const {points,counts}=useMemo(()=>filterPoints(map,{on,hidden:hidePoints,q,floor,quest,progress:questFilter},progress),
+    [map,on,hidePoints,q,floor,quest,questFilter,progress]);
   const {base}=map;
-  const [failure,setFailure]=useState(null);
-  const selected=floorPlan(base,prefs.floor);
-  const failed=failure?.floor===prefs.floor;
-  const schematic=failed&&base.schematic&&!failure.grid;
-  const plan=schematic?{file:base.schematic.filename,group:base.schematic.groups[prefs.floor]}:failed?{}:selected;
-  const onError=useCallback(()=>setFailure(prev=>{
-    if(prev?.floor===prefs.floor)return prev;
-    return {floor:prefs.floor,grid:false};
-  }),[prefs.floor]);
-  const onSchematicError=useCallback(()=>setFailure({floor:prefs.floor,grid:true}),[prefs.floor]);
+  const plans=floorPlans(base,floor,prefs.scheme);
+  const [attempt,setAttempt]=useState(0);
+  const schematic=attempt===plans.length&&base.schematic;
+  const plan=schematic?{file:base.schematic.filename,group:base.schematic.groups[floor]}:plans[attempt]??{};
+  // Several tile requests can fail at once. Advance only once per source.
+  const onError=useCallback(()=>setAttempt(attempt+1),[attempt]);
+  const fallback=plans.length===2&&attempt===1;
+  const background=plans.length===2&&<>
+    <div className="atlas-background" role="group" aria-label="Подложка карты">
+      <button aria-pressed={!!plan.tiles} title="Подробный план Tarkov.dev" onClick={()=>changeBackground(false)}>Спутник</button>
+      <button aria-pressed={!!plan.file} title="Локальная схема" onClick={()=>changeBackground(true)}>Схема</button>
+    </div>
+    {fallback&&<small role="status">{plan.file?'Спутник недоступен. Открыта локальная схема.':'Схема недоступна. Открыт спутниковый план.'}</small>}
+  </>;
   const hidden=schematic||prefs.hidden||!prefs.on.length;
   const eyeLabel=hidden?'Показать метки':'Скрыть все метки';
   function togglePins(){
-    if(schematic)setFailure({floor:prefs.floor,grid:true});
+    if(schematic)onError();
     if(!prefs.on.length)update({hidden:false,on:map.layers.map(l=>l.id)});
     else update({hidden:!hidden});
+  }
+  function changeBackground(scheme) {
+    setAttempt(0);
+    update({scheme});
   }
   function changeFloor(event) {
     const floor=Number(event.target.value);
     if(floor===prefs.floor)return;
-    setFailure(null);
+    setAttempt(0);
     update({floor});
   }
   function update(change){setPrefs(prev=>({...prev,...change}));message('')}
@@ -111,7 +122,7 @@ function Board({map,mode,scope,params,context,tasks,go,catalog}) {
     catch{message(url.href)}
   }
   const status=schematic?'Показана локальная схема без привязки точек.':
-    failed?'План недоступен. Точки показаны на координатной сетке.':
+    attempt&&!fallback?'План недоступен. Точки показаны на координатной сетке.':
     !plan.file&&!plan.tiles?'Нет проверенной подложки. Используется координатная сетка.':'';
   return <>
     <div className="atlas-bar">
@@ -136,14 +147,14 @@ function Board({map,mode,scope,params,context,tasks,go,catalog}) {
     {link&&<div className="atlas-feedback" role="status">{link.includes('://')?<input aria-label="Ссылка" readOnly value={link} onFocus={e=>e.target.select()}/>:link}
       <button onClick={()=>message('')}>×</button></div>}
     <div className="atlas-view">
-      {open&&<Layers prefs={prefs} map={map} update={update} counts={counts} progress={progress} close={()=>show(false)}/>}
+      {open&&<Layers prefs={prefs} map={map} update={update} counts={counts} progress={progress} background={background} close={()=>show(false)}/>}
       <Stage map={map} prefs={prefs} points={schematic?[]:points} go={go} plan={plan}
-        onError={schematic?onSchematicError:onError}/>
+        onError={onError}/>
     </div>
     <div className="atlas-notes">
       {status&&<strong>{status}</strong>}
-      {schematic&&<button onClick={()=>setFailure({floor:prefs.floor,grid:true})}>Точки на сетке</button>}
-      {failed&&<button onClick={()=>setFailure(null)}>Повторить загрузку плана</button>}
+      {schematic&&<button onClick={onError}>Точки на сетке</button>}
+      {attempt>0&&!fallback&&<button onClick={()=>setAttempt(0)}>Повторить загрузку плана</button>}
       <span>Метки лута показывают возможное появление. Наличие не гарантировано.</span>
       <details><summary>Данные и ограничения</summary>
         <p>Показаны план и метки только выбранного уровня. Неразмеченные точки остаются на основном уровне.
@@ -183,7 +194,7 @@ export default function Atlas({mode,setMode,sessionUser,context,route}) {
     if(!valid)return;
     const controller=new AbortController();
     const signal=controller.signal;
-    Promise.all([read(root+mode+'-'+slug+'.json?levels=2',signal).then(prepare),
+    Promise.all([read(root+mode+'-'+slug+'.json?levels=3',signal).then(prepare),
       loadQuests(mode).catch(()=>null)])
       .then(([map,quests])=>{if(!signal.aborted)setData({mode,map,tasks:quests})})
       .catch(()=>{if(!signal.aborted)setError('Не удалось загрузить локальную карту.')});

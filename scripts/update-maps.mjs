@@ -51,27 +51,54 @@ function gridBounds(points) {
   const xs=points.map(p=>p.p[0]), zs=points.map(p=>p.p[2]);
   return [[Math.max(...xs)+1,Math.min(...zs)-1],[Math.min(...xs)-1,Math.max(...zs)+1]];
 }
+function tilePath(pattern) {
+  if(!pattern)return;
+  if(!/^https:\/\/(assets|maps)\.tarkov\.dev\/[\w./-]+\/\{z\}\/\{x\}\/\{y\}\.png$/.test(pattern)){
+    throw Error('Проверьте адрес плана карты');
+  }
+  return pattern;
+}
+async function readPlan(filename) {
+  if(!/^[a-z]+\.svg$/i.test(filename))throw Error('Имя SVG');
+  const raw=assets.get(filename)??(cached?await readFile(join(cache,filename.replace('.svg','-current.svg')),'utf8'):
+    await (await request(repo+'tarkov-dev-svg-maps/'+sha+'/'+filename)).text());
+  if(!raw.includes('<svg ')||/<script|<foreignObject|\son\w+=|javascript:|<image/i.test(raw))throw Error('Проверьте SVG '+filename);
+  assets.set(filename,raw.trimEnd().replace(/[ \t]+$/gm,'')+'\n');
+  return raw;
+}
 async function background(map) {
   const settings=config.flatMap(c=>c.maps).find(c=>c?.projection==='interactive'&&
     (c.key===map.normalizedName||c.altMaps?.includes(map.normalizedName)));
   const floors=(settings?.layers??[]).filter(l=>l.extents?.length).map(l=>({
-    name:floorNames[l.name]??l.name.replace(/^(\d+)\w* Floor$/,'Этаж $1'),extents:l.extents,svg:l.svgLayer,
+    name:floorNames[l.name]??l.name.replace(/^(\d+)\w* Floor$/,'Этаж $1'),extents:l.extents,svg:l.svgLayer,tiles:l.svgLayer?undefined:tilePath(l.tilePath),
   }));
   const rotation=settings?.coordinateRotation??180;
   if (![90,180,270].includes(rotation)) throw Error('Неподдерживаемый поворот');
   const bounds=settings?.svgBounds??settings?.bounds;
   const base={bounds,rotation,floors};
   const filename=settings?.svgPath?.split('/').pop();
+  if(settings && (!filename || floors.some(l=>l.tiles))) {
+    const {tileSize=256,minZoom,maxZoom,transform}=settings;
+    if(!bounds||transform?.length!==4||!transform.every(Number.isFinite))throw Error(map.normalizedName);
+    base.tiles={tileSize,minZoom,maxZoom,transform,ground:filename?undefined:tilePath(settings.tilePath)};
+    if(!filename)base.author=settings.author;
+    if(settings.key==='icebreaker')base.groundName='Лазарет (0)';
+    if(settings.key==='the-lab'){
+      base.groundName='Первый уровень';
+      // The SVG is a schematic and has no published projection. Never draw game points on it.
+      const raw=await readPlan('Labs.svg');
+      const groups=['First_Level','Second_Level','Technical_Level'];
+      if(!groups.every(id=>raw.includes('id="'+id+'"'))||floors[0]?.name!=='Второй уровень'||floors[1]?.name!=='Технический уровень')throw Error('Этажи Лаборатории изменены');
+      base.schematic={filename:'Labs.svg',groups};
+    }
+  }
   if(!filename)return base;
-  if(!/^[a-z]+\.svg$/i.test(filename)||!bounds)throw Error(map.normalizedName);
-  const raw=assets.get(filename)??(cached?await readFile(join(cache,filename.replace('.svg','-current.svg')),'utf8'):
-    await (await request(repo+'tarkov-dev-svg-maps/'+sha+'/'+filename)).text());
-  if(!raw.includes('<svg ')||/<script|<foreignObject|\son\w+=|javascript:|<image/i.test(raw))throw Error('Проверьте SVG '+filename);
+  if(!bounds)throw Error(map.normalizedName);
+  const raw=await readPlan(filename);
   const size=raw.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
   for(const group of [settings.svgLayer,...floors.map(l=>l.svg)].filter(Boolean)){
     if(!raw.includes('id="'+group+'"'))throw Error('Отсутствует группа '+group);
   }
-  assets.set(filename,raw.trimEnd().replace(/[ \t]+$/gm,'')+'\n');
   return {...base,filename,author:settings.author,ratio:Number(size[2])/Number(size[1]),ground:settings.svgLayer};
 }
 for (const mode of ['pvp','pve']) {

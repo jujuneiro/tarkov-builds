@@ -1,38 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { clamp, cluster, root, toWorld } from './model.js';
+import { useMemo, useState } from 'react';
+import Plan from './Plan.jsx';
+import { clamp, cluster, toWorld } from './model.js';
 import useCamera from './useCamera.js';
 import Icon from './Icon.jsx';
-
-function Plan({base,floor}) {
-  const [svg,setSvg]=useState('');
-  const [error,setError]=useState(false);
-  useEffect(()=>{
-    if(!base.filename)return;
-    const controller=new AbortController();
-    fetch(root+base.filename,{signal:controller.signal}).then(res=>{
-      if(!res.ok)throw Error();
-      return res.text();
-    }).then(text=>{
-      if(!text.includes('<svg'))throw Error();
-      setSvg(text);
-    }).catch(()=>{if(!controller.signal.aborted)setError(true)});
-    return ()=>controller.abort();
-  },[base.filename]);
-  const image=useRef(null);
-  useEffect(()=>{
-    if(!svg)return;
-    const current=base.floors[floor-1]?.svg;
-    const groups=base.floors.map(f=>f.svg).filter(id=>id&&/^[\w-]+$/.test(id));
-    const visibility=groups.map(id=>'#'+id+'{display:'+(floor<0||current===id?'inline':'none')+'!important;opacity:'+(current===id?'1':'.29')+'!important}').join('');
-    const theme='.land{fill:#35534f}.trees{fill:#1f3f38}.cement{fill:#788782}.rock{fill:#546865}.building{fill:#21363b;stroke:#92a8a6;stroke-width:.78}.road_tarmac{stroke:#677873}.road_gravel{stroke:#776b4c}.railroad{stroke:#ca9864}.wood{fill:#7c6546}.fence{stroke:#91a79e}.map_border{stroke:#72877e;stroke-width:1}.misc{fill:#586e68}.chopper{fill:#172a2b}.bunker_entr{fill:#425b61}';
-    const content=svg.replace('</svg>','<style>'+theme+visibility+'</style></svg>');
-    const src=URL.createObjectURL(new Blob([content],{type:'image/svg+xml'}));
-    if(image.current) image.current.src=src;
-    return ()=>URL.revokeObjectURL(src);
-  },[svg,base,floor]);
-  return base.filename&&!error?<img ref={image} draggable="false" alt="" onError={()=>setError(true)}/>:
-    <span className="atlas-bg-hint">{error?'План недоступен. Показана сетка.':'Координатная сетка'}</span>;
-}
 
 function Details({map,items,style,close,go,expand}) {
   const [index,pick]=useState(items.length===1?0:null);
@@ -54,12 +24,12 @@ function Details({map,items,style,close,go,expand}) {
       {p.targets?.map((t,i)=><p key={i}><b>{t.name}</b><br/>{t.text}</p>)}
       {p.items?.length>0&&<><p>Возможные предметы</p><ul>{p.items.map(id=><li key={id}>{map.names[id]}</li>)}</ul></>}
       {(p.items||p.amount)&&<p>Лут может появиться здесь. Наличие не гарантировано.</p>}
-      <div className="atlas-coords">{map.base.floors[p.floor-1]?.name??'Основной уровень'}<br/>
+      <div className="atlas-coords">{map.base.floors[p.floor-1]?.name??map.base.groundName??'Основной уровень'}<br/>
         {p.p.map((n,i)=>'XYZ'[i]+' '+n.toFixed(2)).join('   ')}</div>
     </>}
   </aside>;
 }
-export default function Stage({map,prefs,points,go,clearSearch}) {
+export default function Stage({map,prefs,points,go,plan,onError}) {
   const {base}=map;
   const [picked,store]=useState(null);
   const choice=picked?.points===points?picked.items:null;
@@ -79,7 +49,7 @@ export default function Stage({map,prefs,points,go,clearSearch}) {
     }}>
       <div className="atlas-base" style={{width:view.s,height:view.s*base.ratio,
         transform:'translate3d('+(w/2-view.x*view.s)+'px,'+(h/2-view.y*view.s)+'px,0)'}}>
-        <Plan base={base} floor={prefs.floor}/>
+        <Plan key={prefs.floor} base={base} plan={plan} view={view} w={w} h={h} onError={onError}/>
         <svg viewBox={'0 0 1 '+base.ratio}>{polygons}</svg>
       </div>
       {visible.map(({x,y,members})=>{
@@ -95,8 +65,6 @@ export default function Stage({map,prefs,points,go,clearSearch}) {
         </button>;
       })}
     </div>
-    {!visible.length&&w>0&&<div className="atlas-none">{points.length?'Метки за пределами экрана':'Нет меток по выбранным условиям'}
-      <button onClick={points.length?fitAll:clearSearch}>{points.length?'Показать все точки':'Сбросить фильтры'}</button></div>}
     <div className="atlas-controls">
       <button onClick={()=>zoom(1.55)} aria-label="Приблизить">+</button>
       <button onClick={()=>zoom(.65)} aria-label="Отдалить">−</button>

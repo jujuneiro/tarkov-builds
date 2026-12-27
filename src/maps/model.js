@@ -35,16 +35,20 @@ export function preferences(map, values, style) {
   const on=map.layers.filter(l=>v.has('layers') ? ids.has(l.id) :
     ['Выходы и переходы','Боссы и ИИ','Задания'].includes(l.group)).map(l=>l.id);
   if(!on.length&&!v.has('layers'))on.push(...map.layers.map(l=>l.id));
-  const floor=Number(v.get('floor')??-1);
+  const floor=Number(v.get('floor')??0);
   const selected=v.get('style')??style;
-  return {on, style:Object.hasOwn(styles,selected)?selected:'c',
-    floor:Number.isInteger(floor)&&floor>=-1&&floor<=map.base.floors.length?floor:-1,
+  return {on, hidden:v.get('hidden')==='1', style:Object.hasOwn(styles,selected)?selected:'c',
+    floor:Number.isInteger(floor)&&floor>=0&&floor<=map.base.floors.length?floor:0,
     q:(v.get('q')??'').slice(0,100), progress:Object.hasOwn(progressLabels,v.get('progress'))?v.get('progress'):'all',
     quest:map.quests.some(([id])=>id===v.get('quest'))?v.get('quest'):''};
 }
 export function encodeFilters(map,mode,prefs) {
   const {style,floor,q,progress,quest,on}=prefs;
-  return new URLSearchParams({map:map.slug,mode,style,floor,q,progress,quest,layers:on.join(',')}).toString();
+  const active=new Set(on);
+  const layers=map.layers.filter(l=>active.has(l.id)).map(l=>l.id).join(',');
+  const params=new URLSearchParams({map:map.slug,mode,style,floor,q,progress,quest,layers});
+  if(prefs.hidden)params.set('hidden','1');
+  return params.toString();
 }
 export function questState(tasks, context) {
   const q=context?.quests;
@@ -66,7 +70,7 @@ export function filterPoints(map,prefs,state) {
   const term=norm(prefs.q.trim());
   const on=new Set(prefs.on),counts=new Map(),points=[];
   for(const p of map.points) {
-    if (prefs.floor!==-1 && p.floor!==prefs.floor) continue;
+    if (p.floor!==prefs.floor) continue;
     const matched=p.search.includes(term);
     let result=p;
     if (p.targets) {
@@ -75,7 +79,7 @@ export function filterPoints(map,prefs,state) {
       result={...p,targets,name:targets[0].name+(targets.length>1?' +'+(targets.length-1):'')};
     } else if (!matched) continue;
     counts.set(p.kind,(counts.get(p.kind)??0)+1);
-    if(on.has(p.kind)) points.push(result);
+    if(!prefs.hidden && on.has(p.kind)) points.push(result);
   }
   return {points,counts};
 }

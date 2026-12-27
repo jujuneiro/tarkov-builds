@@ -1,3 +1,4 @@
+import { floorPlan, visibleTiles, tileRect } from '../src/maps/tiles.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ const read=name=>JSON.parse(readFileSync('public/'+name+'.json','utf8'));
 const reserve=prepare(read('maps/atlas/pvp-reserve'));
 const opts=preferences(reserve);
 const full={...opts,on:reserve.layers.map(l=>l.id)};
-const all=filterPoints(reserve,full,null);
+const all={points:reserve.points};
 test('Резерв — оба режима, выходы, условия, вложенные группы и этажи',()=>{
   for(const mode of ['pvp','pve']){
     const map=prepare(read('maps/atlas/'+mode+'-reserve'));
@@ -33,7 +34,7 @@ test('Резерв — оба режима, выходы, условия, вло
   }
 });
 test('Поиск, ссылка, пустые фильтры, прогресс и несколько целей в точке',()=>{
-  const t=reserve.quests[0][0];
+  const t=reserve.points.find(p=>p.floor===0&&p.targets).targets[0].id;
   const selected={...full,style:'a',floor:0,q:'Д-2',quest:t,progress:'done',on:[]};
   const link=encodeFilters(reserve,'pvp',selected);
   assert.deepEqual(preferences(reserve,new URLSearchParams(link)),selected);
@@ -43,7 +44,7 @@ test('Поиск, ссылка, пустые фильтры, прогресс и
   assert.ok(filterPoints(reserve,filtered,state).points.length);
   assert.equal(filterPoints(reserve,{...filtered,progress:'pending'},state).points.length,0);
   assert.ok(all.points.some(p=>p.targets?.length>1));
-  assert.ok(filterPoints(reserve,{...full,q:'спортивная сумка'},null).points.length>=178);
+  assert.ok(filterPoints(reserve,{...full,q:'спортивная сумка'},null).points.length>0);
 });
 test('Группировка без потери записей и масштабирование под курсором',()=>{
   const view={x:.5,y:.5,s:350};
@@ -84,7 +85,17 @@ test('Весь каталог PvP/PvE — геометрия, стили, пер
         assert.ok(p.floor>=0&&p.floor<=map.base.floors.length);
         if(p.kind==='transit')assert.ok(available.has(p.destination));
       }
-      assert.equal(filterPoints(map,prefs,null).points.length,map.points.length);
+      const seen=new Set();
+      for(let floor=0;floor<=map.base.floors.length;floor++){
+        const plan=floorPlan(map.base,floor);
+        if(slug!=='ground-zero-tutorial')assert.ok(plan.file||plan.tiles,slug);
+        for(const p of filterPoints(map,{...prefs,floor},null).points){
+          assert.equal(p.floor,floor);
+          assert.ok(!seen.has(p.i));
+          seen.add(p.i);
+        }
+      }
+      assert.equal(seen.size,map.points.length);
       assert.equal(filterPoints(map,{...prefs,on:[]},null).points.length,0);
       assert.deepEqual(preferences(map,new URLSearchParams(encodeFilters(map,mode,prefs))),prefs);
     }
@@ -96,4 +107,63 @@ test('Ориентация подложки задана конфигураци�
   assert.deepEqual(toWorld({...base,rotation:180},10,20),[0,0]);
   assert.deepEqual(toWorld({...base,rotation:90},10,20),[1,0]);
   assert.deepEqual(toWorld({...base,rotation:270},10,20),[0,1.3]);
+});
+test('Показывается ровно один уровень. Старые ссылки открывают основной план',()=>{
+  const migration=preferences(reserve,new URLSearchParams('floor=-1'));
+  assert.equal(migration.floor,0);
+  assert.equal(floorPlan(reserve.base,0).group,'Ground_Level');
+  assert.equal(floorPlan(reserve.base,5).group,'Bunkers');
+  assert.ok(!filterPoints(reserve,full,null).points.some(p=>p.name==='Д-2'));
+  assert.ok(filterPoints(reserve,{...full,floor:5},null).points.some(p=>p.name==='Д-2'));
+  const factory=read('maps/atlas/pvp-factory');
+  assert.deepEqual([0,1,2,3].map(i=>floorPlan(factory.base,i).group),['Ground_Floor','Second_Floor','Third_Floor','Basement']);
+});
+test('Скрытие меток сохраняет фильтры и порядок в ссылке, включая пустой список',()=>{
+  const prefs={...full,on:[...full.on].reverse(),hidden:true,floor:5};
+  const hash=encodeFilters(reserve,'pvp',prefs);
+  const restored=preferences(reserve,new URLSearchParams(hash));
+  assert.equal(encodeFilters(reserve,'pvp',restored),hash);
+  assert.deepEqual(restored.on,full.on);
+  assert.equal(filterPoints(reserve,restored,null).points.length,0);
+  assert.ok(filterPoints(reserve,{...restored,hidden:false},null).points.length);
+  assert.deepEqual(preferences(reserve,new URLSearchParams('layers=')).on,[]);
+});
+test('Лаборатория — разные планы, привязка по transform и соседние тайлы без зазоров',()=>{
+  for(const slug of ['the-lab','the-lab-dark']){
+    const map=prepare(read('maps/atlas/pvp-'+slug));
+    const {base}=map;
+    const plans=[0,1,2].map(i=>floorPlan(base,i).tiles);
+    assert.deepEqual(plans.map(url=>url.split('/')[5]),['1st','2nd','technical']);
+    const rect=tileRect(base);
+    for(const point of map.points){
+      const [x,,z]=point.p;
+      assert.ok(Math.abs(rect.left+point.x*rect.width-(281.2+z*.575))<1e-6);
+      assert.ok(Math.abs(rect.top+point.y/base.ratio*rect.height-(193.7+x*.575))<1e-6);
+    }
+    for(const path of plans){
+      const tiles=visibleTiles(base,path,{x:.5,y:base.ratio/2,s:700},860,780);
+      assert.equal(tiles.length,16);
+      assert.equal(tiles[0].style.left+tiles[0].style.width,tiles[1].style.left);
+      assert.equal(tiles[0].style.top+tiles[0].style.height,tiles[4].style.top);
+      assert.ok(tiles.every(t=>/^https:\/\/assets\.tarkov\.dev\/maps\/labs_v4\//.test(t.url)));
+    }
+  }
+});
+
+test('Границы фрагментов на всех планах и масштабах соответствуют сетке источника',()=>{
+  for(const {slug} of read('maps/atlas/index').maps.pvp){
+    const {base}=read('maps/atlas/pvp-'+slug);
+    for(let floor=0;floor<=base.floors.length;floor++){
+      const {tiles}=floorPlan(base,floor);
+      if(!tiles)continue;
+      for(const scale of [350,1000,3000,9000,35000]){
+        const data=visibleTiles(base,tiles,{x:.5,y:base.ratio/2,s:scale},1920,1080);
+        assert.ok(data.length>0&&data.length<130);
+        for(const {url} of data){
+          const [z,x,y]=url.slice(0,-4).split('/').slice(-3).map(Number);
+          assert.ok(x>=0&&y>=0&&x<2**z&&y<2**z);
+        }
+      }
+    }
+  }
 });

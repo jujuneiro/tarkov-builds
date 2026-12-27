@@ -96,7 +96,7 @@ async function failures(){
   await p.locator('.quests-error').waitFor();
   await button(p,'Повторить');
   await p.locator('.quest-row').first().waitFor();
-  await p.route('**/atlas/pvp-reserve.json',r=>r.fulfill({status:404}),{times:1});
+  await p.route('**/atlas/pvp-reserve.json*',r=>r.fulfill({status:404}),{times:1});
   await button(p,'КАРТЫ');
   await p.getByText(/Не удалось загрузить локальную карту/).waitFor();
   await button(p,'Повторить');

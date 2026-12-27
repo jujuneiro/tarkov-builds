@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { root, encodeFilters, filterPoints, prepare, preferences, questState, styles, groups, progressLabels } from './model.js';
 import Icon from './Icon.jsx';
 import { loadQuests } from '../localQuests.js';
 import Stage from './Stage.jsx';
+import { floorPlan } from './tiles.js';
 import './atlas.css';
 
 const get = key => {try{return localStorage.getItem(key)}catch{return null}};
@@ -17,7 +18,7 @@ function Layers({prefs,map,update,counts,progress,close}) {
   function set(ids,show) {
     const next=new Set(prefs.on);
     for (const id of ids) if(show)next.add(id);else next.delete(id);
-    update({on:[...next]});
+    update({on:[...next],hidden:false});
   }
   function bulk(list){
     const ids=list.map(l=>l.id);
@@ -26,12 +27,12 @@ function Layers({prefs,map,update,counts,progress,close}) {
     </div>;
   }
   function quests(change) {
-    update({...change,on:[...new Set([...prefs.on,'quest'])]});
+    update({...change,hidden:false,on:[...new Set([...prefs.on,'quest'])]});
   }
   const choices=map.layers.filter(l=>!prefs.q||counts.has(l.id));
   return <aside className="atlas-rail">
     <div className="atlas-tools">
-      <div><strong>Слои · {prefs.on.length}</strong>{bulk(choices)}</div>
+      <div><strong>Слои · {prefs.on.length}</strong>{bulk(map.layers)}</div>
       <input type="search" maxLength={100} placeholder="Метка, ключ, предмет или квест"
         aria-label="Поиск по карте" value={prefs.q} onChange={e=>update({q:e.target.value})}/>
       {map.quests.length>0&&<><select value={prefs.quest} aria-label="Квест" onChange={e=>quests({quest:e.target.value})}>
@@ -70,7 +71,29 @@ function Board({map,mode,scope,params,context,tasks,go,catalog}) {
   const progress=useMemo(()=>questState(tasks,context),[tasks,context]);
   const {points,counts}=useMemo(()=>filterPoints(map,prefs,progress),[map,prefs,progress]);
   const {base}=map;
-  const floor=base.floors[prefs.floor-1];
+  const [failure,setFailure]=useState(null);
+  const selected=floorPlan(base,prefs.floor);
+  const failed=failure?.floor===prefs.floor;
+  const schematic=failed&&base.schematic&&!failure.grid;
+  const plan=schematic?{file:base.schematic.filename,group:base.schematic.groups[prefs.floor]}:failed?{}:selected;
+  const onError=useCallback(()=>setFailure(prev=>{
+    if(prev?.floor===prefs.floor)return prev;
+    return {floor:prefs.floor,grid:false};
+  }),[prefs.floor]);
+  const onSchematicError=useCallback(()=>setFailure({floor:prefs.floor,grid:true}),[prefs.floor]);
+  const hidden=schematic||prefs.hidden||!prefs.on.length;
+  const eyeLabel=hidden?'Показать метки':'Скрыть все метки';
+  function togglePins(){
+    if(schematic)setFailure({floor:prefs.floor,grid:true});
+    if(!prefs.on.length)update({hidden:false,on:map.layers.map(l=>l.id)});
+    else update({hidden:!hidden});
+  }
+  function changeFloor(event) {
+    const floor=Number(event.target.value);
+    if(floor===prefs.floor)return;
+    setFailure(null);
+    update({floor});
+  }
   function update(change){setPrefs(prev=>({...prev,...change}));message('')}
   const hash=encodeFilters(map,mode,prefs);
   useEffect(()=>{
@@ -87,34 +110,43 @@ function Board({map,mode,scope,params,context,tasks,go,catalog}) {
     try{await navigator.clipboard.writeText(url.href);message('Ссылка скопирована')}
     catch{message(url.href)}
   }
-  const status=!base.filename?'Нет проверенной подложки. Используется координатная сетка.':
-    floor&&!floor.svg?'Для этого этажа нет отдельного плана. Показаны метки этажа на общей подложке.':'';
+  const status=schematic?'Показана локальная схема без привязки точек.':
+    failed?'План недоступен. Точки показаны на координатной сетке.':
+    !plan.file&&!plan.tiles?'Нет проверенной подложки. Используется координатная сетка.':'';
   return <>
     <div className="atlas-bar">
       <div className="atlas-styles" role="group" aria-label="Стиль меток">
         {Object.entries(styles).map(([k,name])=><button key={k} aria-pressed={prefs.style===k}
           onClick={()=>update({style:k})}><b>{k.toUpperCase()}</b> {name}</button>)}
       </div>
-      <select aria-label="Этаж" value={prefs.floor} onChange={e=>update({floor:Number(e.target.value)})}>
-        <option value="-1">Все уровни</option>
-        {base.floors.length>0&&<option value="0">Основной уровень</option>}
-        {base.floors.map((f,i)=><option value={i+1} key={i}>{f.name}{f.svg?'':' · метки'}</option>)}
+      <select aria-label="Этаж" value={prefs.floor} onChange={changeFloor}>
+        <option value="0">{base.groundName??'Основной уровень'}</option>
+        {base.floors.map((f,i)=><option value={i+1} key={i}>{f.name}</option>)}
       </select>
-      <button className="atlas-toggle" aria-expanded={open} onClick={()=>show(!open)}>Слои · {points.length}</button>
+      <button className="atlas-eye" aria-label={eyeLabel} title={eyeLabel} onClick={togglePins}>
+        <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 12Q6 4 12 4T22 12Q18 20 12 20T2 12Z"/><circle cx="12" cy="12" r="3.5"/>
+          {hidden&&<path d="M3 3L21 21" strokeWidth="2.8"/>}
+        </svg>
+        <span>{hidden?'Показать метки':'Скрыть метки'}</span>
+      </button>
+      <button className="atlas-toggle" title="Фильтры и количество видимых меток" aria-expanded={open} onClick={()=>show(!open)}>Слои · {schematic?0:points.length}</button>
       <button className="atlas-share" onClick={share}>Поделиться</button>
     </div>
     {link&&<div className="atlas-feedback" role="status">{link.includes('://')?<input aria-label="Ссылка" readOnly value={link} onFocus={e=>e.target.select()}/>:link}
       <button onClick={()=>message('')}>×</button></div>}
     <div className="atlas-view">
       {open&&<Layers prefs={prefs} map={map} update={update} counts={counts} progress={progress} close={()=>show(false)}/>}
-      <Stage map={map} prefs={prefs} points={points} go={go}
-        clearSearch={()=>update({...preferences(map,null,prefs.style),on:map.layers.map(l=>l.id)})}/>
+      <Stage map={map} prefs={prefs} points={schematic?[]:points} go={go} plan={plan}
+        onError={schematic?onSchematicError:onError}/>
     </div>
     <div className="atlas-notes">
       {status&&<strong>{status}</strong>}
+      {schematic&&<button onClick={()=>setFailure({floor:prefs.floor,grid:true})}>Точки на сетке</button>}
+      {failed&&<button onClick={()=>setFailure(null)}>Повторить загрузку плана</button>}
       <span>Метки лута показывают возможное появление. Наличие не гарантировано.</span>
       <details><summary>Данные и ограничения</summary>
-        <p>Для этажей без собственного плана используется общая подложка. Неразмеченные точки остаются на основном уровне.
+        <p>Показаны план и метки только выбранного уровня. Неразмеченные точки остаются на основном уровне.
           Ряд условий выходов отсутствует в источнике. Ключ отмечен только там, где возможен его спавн. Позиции ИИ не гарантируют встречу.</p>
         {!map.layers.some(l=>l.id==='pmc')&&<p>Отдельных спавнов игроков ЧВК в данных нет. Проверьте слой всех сторон.</p>}
         {!!map.missing.length&&<p>Нет позиций — {map.missing.join(', ')}</p>}
@@ -122,8 +154,9 @@ function Board({map,mode,scope,params,context,tasks,go,catalog}) {
     </div>
     <div className="atlas-foot">
       <a href={'https://json.tarkov.dev/'+(mode==='pve'?'pve':'regular')+'/maps'}>json.tarkov.dev · {new Date(map.date).toLocaleDateString('ru-RU',{timeZone:'UTC'})}</a>
-      {base.filename&&<span><a href={'https://github.com/the-hideout/tarkov-dev-svg-maps/blob/'+catalog.sha+'/'+base.filename}>{base.author} / The Hideout</a>
+      {plan.file&&<span><a href={'https://github.com/the-hideout/tarkov-dev-svg-maps/blob/'+catalog.sha+'/'+plan.file}>{schematic?'Shebuka, Razzmatazzz':base.author} / The Hideout</a>
         {' · '}<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Адаптация · CC BY-NC-SA 4.0</a></span>}
+      {plan.tiles&&<a href="https://tarkov.dev/">План · Tarkov.dev</a>}
     </div>
   </>;
 }
@@ -150,7 +183,7 @@ export default function Atlas({mode,setMode,sessionUser,context,route}) {
     if(!valid)return;
     const controller=new AbortController();
     const signal=controller.signal;
-    Promise.all([read(root+mode+'-'+slug+'.json',signal).then(prepare),
+    Promise.all([read(root+mode+'-'+slug+'.json?levels=2',signal).then(prepare),
       loadQuests(mode).catch(()=>null)])
       .then(([map,quests])=>{if(!signal.aborted)setData({mode,map,tasks:quests})})
       .catch(()=>{if(!signal.aborted)setError('Не удалось загрузить локальную карту.')});
